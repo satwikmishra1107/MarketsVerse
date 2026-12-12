@@ -1,0 +1,23 @@
+---
+import { siInstagram, siTelegram, siWhatsapp, siX, siYoutube } from 'simple-icons';
+
+const icons = {
+  instagram: siInstagram,
+  youtube: siYoutube,
+  x: siX,
+  telegram: siTelegram,
+  whatsapp: siWhatsapp,
+} as const;
+
+interface Props {
+  name: keyof typeof icons;
+  size?: number;
+}
+
+const { name, size = 20 } = Astro.props;
+const icon = icons[name];
+---
+
+<svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <path d={icon.path}></path>
+</svg>

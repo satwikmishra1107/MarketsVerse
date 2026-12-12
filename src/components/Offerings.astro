@@ -1,0 +1,187 @@
+---
+import ArrowRight from '@/components/ArrowRight.astro';
+
+const steps = [
+  {
+    id: 'learn',
+    video: 'learn-loop',
+    title: 'Learn',
+    tagline: 'Build your financial foundation.',
+    body: 'A structured path through the fundamentals of finance, each module building on the last. Explore career paths and the skills each one needs.',
+    href: '/learn',
+    url: 'marketsverse.in/learn',
+  },
+  {
+    id: 'newsletter',
+    video: 'newsletter-loop',
+    title: 'Newsletter',
+    tagline: 'Stay informed beyond the noise.',
+    body: 'A curated read on markets, the economy, business and emerging tech: what happened, why it happened and why it matters.',
+    href: '/newsletter',
+    url: 'marketsverse.in/newsletter',
+  },
+  {
+    id: 'mate',
+    video: 'markets-mate-loop',
+    title: 'Markets Mate',
+    tagline: 'Find your mentor. Meet your study mates.',
+    body: 'Connect with experienced mentors and study partners who share your goals, and form a group of three to stay consistent.',
+    href: '/market-mate',
+    url: 'marketsverse.in/markets-mate',
+    soon: true,
+  },
+  {
+    id: 'community',
+    video: 'community-loop',
+    title: 'Community',
+    tagline: 'Learn together. Grow together.',
+    body: 'Meet curious peers across our social platforms, swap ideas, take on finance challenges and discover opportunities.',
+    href: '/community',
+    url: 'marketsverse.in/community',
+  },
+  {
+    id: 'webinars',
+    video: 'webinars-loop',
+    title: 'Webinars',
+    tagline: 'Learn from those shaping the industry.',
+    body: 'Live sessions with professionals, leaders and researchers across finance and AI, with real-world perspective and career insight.',
+    href: '/webinars',
+    url: 'marketsverse.in/webinars',
+  },
+  {
+    id: 'courses',
+    video: 'courses-loop',
+    title: 'Courses',
+    tagline: 'Learn from professionals. Build practical expertise.',
+    body: 'Courses designed and taught by industry professionals, with assignments, case studies, hands-on projects and AI in finance.',
+    href: '/courses',
+    url: 'marketsverse.in/courses',
+  },
+];
+---
+
+<section class="walk bg-white pt-8 pb-24 sm:pb-32" aria-labelledby="offerings-title" data-walk>
+  <!-- Divider that names the section the reader is entering -->
+  <div class="container-page mb-16 flex items-center gap-5 sm:mb-20">
+    <span class="h-px flex-1 bg-line" aria-hidden="true"></span>
+    <h2 id="offerings-title" class="font-sans text-small font-medium tracking-[0.16em] text-ink-faint uppercase">Our offerings</h2>
+    <span class="h-px flex-1 bg-line" aria-hidden="true"></span>
+  </div>
+
+  <div class="container-page space-y-20 sm:space-y-28 lg:space-y-36">
+    {
+      steps.map((s, i) => {
+        const flip = i % 2 === 1;
+        return (
+          <article class="feature grid items-center gap-8 lg:grid-cols-12 lg:gap-16" aria-labelledby={`feature-${s.id}`}>
+            <div class:list={['feature-text lg:col-span-5', flip && 'lg:order-2']}>
+              <p class="flex items-center gap-2.5 font-mono text-caption text-[var(--olive)]" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 14 14">
+                  {[1, 6, 11].map((y) => [1, 6, 11].map((x) => <rect x={x} y={y} width="2.5" height="2.5" rx="0.5" fill="currentColor" />))}
+                </svg>
+                {String(i + 1).padStart(2, '0')}
+              </p>
+              <h3 id={`feature-${s.id}`} class="mt-3 flex items-center gap-3 text-title font-medium">
+                {s.title}
+                {s.soon && (
+                  <span class="rounded-full border border-line px-2.5 py-0.5 text-caption font-normal tracking-normal text-ink-faint">
+                    Soon
+                  </span>
+                )}
+              </h3>
+              <p class="mt-4 text-lead text-ink">{s.tagline}</p>
+              <p class="mt-3 max-w-[44ch] text-ink-soft">{s.body}</p>
+              <a href={s.href} class="arrow-link mt-6">
+                {s.soon ? 'Get notified' : `Explore ${s.title}`} <ArrowRight />
+              </a>
+            </div>
+
+            <div class:list={['feature-visual rounded-[1.25rem] p-4 sm:p-8 lg:col-span-7', flip && 'lg:order-1']} aria-hidden="true">
+              <div class="overflow-hidden rounded-xl border border-black/10 bg-white shadow-[0_24px_60px_-28px_oklch(0.25_0.03_165/0.45)]">
+                <div class="flex items-center gap-1.5 border-b border-line bg-paper-raised px-4 py-2.5">
+                  <span class="size-2.5 rounded-full bg-[#ff5f57]" />
+                  <span class="size-2.5 rounded-full bg-[#febc2e]" />
+                  <span class="size-2.5 rounded-full bg-[#28c840]" />
+                  <span class="flex-1 text-center text-caption text-ink-faint">{s.url}</span>
+                  <span class="w-[2.625rem]" />
+                </div>
+                <video
+                  class="block aspect-[16/10] w-full bg-paper"
+                  src={`/videos/${s.video}.mp4`}
+                  poster={`/videos/${s.video}.jpg`}
+                  width="1280"
+                  height="800"
+                  muted
+                  loop
+                  playsinline
+                  preload="none"
+                />
+              </div>
+            </div>
+          </article>
+        );
+      })
+    }
+  </div>
+</section>
+
+<style>
+  .walk {
+    --olive: oklch(0.56 0.1 118);
+  }
+
+  /* A soft green field behind each preview window, mirrored on the flipped rows */
+  .feature-visual {
+    background:
+      radial-gradient(120% 90% at 0% 0%, oklch(0.93 0.04 150), transparent 60%),
+      radial-gradient(100% 80% at 100% 100%, oklch(0.92 0.04 190), transparent 60%),
+      var(--color-paper);
+  }
+  .feature:nth-child(even) .feature-visual {
+    background:
+      radial-gradient(120% 90% at 100% 0%, oklch(0.93 0.04 150), transparent 60%),
+      radial-gradient(100% 80% at 0% 100%, oklch(0.92 0.04 190), transparent 60%),
+      var(--color-paper);
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+  const root = document.querySelector<HTMLElement>('[data-walk]');
+  if (root) {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const videos = [...root.querySelectorAll<HTMLVideoElement>('video')];
+
+    // Each video plays only while it's on screen; with reduced motion they stay on their first frame.
+    if (!reduceMotion && 'IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const video = entry.target as HTMLVideoElement;
+            if (entry.isIntersecting) video.play().catch(() => {});
+            else video.pause();
+          }
+        },
+        { threshold: 0.35 },
+      );
+      videos.forEach((v) => observer.observe(v));
+    }
+
+    // Rows rise into place as they scroll in: the text first, then its preview.
+    if (!reduceMotion) {
+      gsap.registerPlugin(ScrollTrigger);
+      root.querySelectorAll<HTMLElement>('.feature').forEach((row) => {
+        gsap.from([row.querySelector('.feature-text'), row.querySelector('.feature-visual')], {
+          y: 48,
+          opacity: 0,
+          duration: 1,
+          ease: 'power3.out',
+          stagger: 0.12,
+          scrollTrigger: { trigger: row, start: 'top 80%', once: true },
+        });
+      });
+    }
+  }
+</script>

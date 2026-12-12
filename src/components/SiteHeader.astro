@@ -1,0 +1,157 @@
+---
+import { nav } from '@/data/site';
+import Wordmark from './Wordmark.astro';
+import AccountMenu from './AccountMenu.astro';
+
+const path = Astro.url.pathname;
+const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
+---
+
+<header class="relative z-30">
+  <div class="mx-auto flex h-18 w-full max-w-[110rem] items-center justify-between gap-6 px-4 sm:h-20 sm:px-8 lg:px-10">
+    <a href="/" class="-ml-1 rounded-md px-1 no-underline" aria-label="MarketsVerse home">
+      <Wordmark />
+    </a>
+
+    <div class="ml-auto flex items-center gap-3 lg:gap-5">
+    <nav aria-label="Main" class="hidden lg:block">
+      <ul class="flex items-center gap-1">
+        {
+          nav.map((item) => (
+            <li>
+              <a
+                href={item.href}
+                aria-current={isActive(item.href) ? 'page' : undefined}
+                class="nav-link relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[1.0625rem] font-medium text-ink-soft no-underline transition-colors duration-150 hover:bg-paper-sunk hover:text-ink aria-[current=page]:text-ink"
+              >
+                {item.label}
+                {'soon' in item && item.soon && (
+                  <span class="soon-tag pointer-events-none absolute -top-2.5 right-0 rounded-full bg-accent-wash px-1.5 py-px text-[0.6875rem] font-semibold tracking-[0.04em] text-accent-strong uppercase">
+                    Soon
+                  </span>
+                )}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+      <AccountMenu />
+      <button
+        type="button"
+        class="menu-toggle inline-flex size-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-paper-sunk lg:hidden"
+        aria-expanded="false"
+        aria-controls="mobile-menu"
+        aria-label="Open menu"
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+          <path class="bar-top" d="M4 8h16"></path>
+          <path class="bar-bottom" d="M4 16h16"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="mobile-menu" class="mobile-menu lg:hidden" hidden>
+    <nav aria-label="Main" class="container-page pb-6">
+      <ul class="flex flex-col border-t border-line">
+        {
+          nav.map((item) => (
+            <li class="border-b border-line">
+              <a
+                href={item.href}
+                aria-current={isActive(item.href) ? 'page' : undefined}
+                class="flex items-center justify-between py-4 font-display text-2xl font-medium text-ink no-underline"
+              >
+                {item.label}
+                {'soon' in item && item.soon && (
+                  <span class="rounded-full bg-accent-wash px-2 py-0.5 font-sans text-xs font-semibold tracking-[0.04em] text-accent-strong uppercase">
+                    Soon
+                  </span>
+                )}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<style>
+  /* MarketMate's "Soon" tag only shows on hover/focus, so the bar stays quiet */
+  .soon-tag {
+    opacity: 0;
+    transform: translateY(3px);
+    transition:
+      opacity 150ms ease,
+      transform 150ms var(--ease-out);
+  }
+  .nav-link:hover .soon-tag,
+  .nav-link:focus-visible .soon-tag {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .nav-link[aria-current='page'] {
+    background: var(--color-paper-sunk);
+  }
+
+  .mobile-menu {
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    background: var(--color-paper);
+    box-shadow: 0 24px 32px -24px oklch(0.25 0.03 165 / 0.25);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mobile-menu:not([hidden]) {
+      animation: menu-in 220ms var(--ease-out);
+    }
+    @keyframes menu-in {
+      from {
+        opacity: 0;
+        transform: translateY(-8px);
+      }
+    }
+    .menu-toggle path {
+      transition: transform 200ms var(--ease-out);
+    }
+  }
+  /* Rotate each bar around its own centre so the two meet as an × */
+  .menu-toggle path {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .menu-toggle[aria-expanded='true'] .bar-top {
+    transform: translateY(4px) rotate(45deg);
+  }
+  .menu-toggle[aria-expanded='true'] .bar-bottom {
+    transform: translateY(-4px) rotate(-45deg);
+  }
+</style>
+
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>('.menu-toggle');
+  const menu = document.getElementById('mobile-menu');
+
+  if (toggle && menu) {
+    const setOpen = (open: boolean) => {
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      menu.hidden = !open;
+    };
+
+    toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !menu.hidden) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+    window.matchMedia('(min-width: 64rem)').addEventListener('change', (event) => {
+      if (event.matches) setOpen(false);
+    });
+  }
+</script>

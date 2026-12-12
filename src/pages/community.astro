@@ -1,0 +1,26 @@
+---
+import Base from '@/layouts/Base.astro';
+import ComingNext from '@/components/ComingNext.astro';
+import SocialIcon from '@/components/SocialIcon.astro';
+import { socials } from '@/data/site';
+---
+
+<Base title="Community">
+  <ComingNext title="Community" intro="Find us where you already spend time, and bring your questions.">
+    <ul class="mt-10 grid max-w-2xl gap-3 sm:grid-cols-2">
+      {
+        socials.map((s) => (
+          <li>
+            <a
+              href={s.href}
+              class="flex items-center gap-3 rounded-2xl border border-line px-5 py-4 font-semibold text-ink no-underline transition-colors duration-150 hover:border-ink-faint hover:bg-paper-raised"
+            >
+              <SocialIcon name={s.icon} size={22} />
+              {s.name}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </ComingNext>
+</Base>

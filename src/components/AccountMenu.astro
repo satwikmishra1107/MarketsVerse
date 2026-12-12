@@ -1,0 +1,135 @@
+---
+// Profile icon with a small dropdown. Signed out: "Sign in". Signed in: profile + log out.
+// `user` stays null until Google sign-in is wired up.
+interface Props {
+  user?: { name: string; email: string } | null;
+}
+const { user = null } = Astro.props;
+---
+
+<div class="account relative">
+  <button
+    type="button"
+    class="account-toggle inline-flex size-11 items-center justify-center rounded-full border border-line text-ink transition-colors duration-150 hover:border-ink-faint hover:bg-paper-raised"
+    aria-haspopup="menu"
+    aria-expanded="false"
+    aria-controls="account-menu"
+    aria-label={user ? `Account: ${user.name}` : 'Account'}
+  >
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="8.5" r="3.75"></circle>
+      <path d="M4.75 20c1.2-3.6 4-5.5 7.25-5.5s6.05 1.9 7.25 5.5"></path>
+    </svg>
+  </button>
+
+  <div id="account-menu" class="account-menu absolute top-full right-0 z-40 mt-2 w-64 rounded-2xl border border-line bg-paper-raised p-2" role="menu" hidden>
+    {
+      user ? (
+        <>
+          <div class="px-3 pt-2 pb-3">
+            <p class="font-semibold text-ink">{user.name}</p>
+            <p class="truncate text-small text-ink-faint">{user.email}</p>
+          </div>
+          <a href="/profile" role="menuitem" class="account-item">View profile</a>
+          <button type="button" role="menuitem" class="account-item w-full text-start" data-action="logout">Log out</button>
+        </>
+      ) : (
+        <>
+          <p class="px-3 pt-2 pb-3 text-small text-ink-soft">Sign in to save courses and get the newsletter in your inbox.</p>
+          <a href="/signin" role="menuitem" class="account-item account-item-primary">Sign in with Google</a>
+        </>
+      )
+    }
+  </div>
+</div>
+
+<style>
+  .account-menu {
+    box-shadow: 0 16px 32px -12px oklch(0.25 0.03 165 / 0.22);
+    transform-origin: top right;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .account-menu:not([hidden]) {
+      animation: account-in 160ms var(--ease-out);
+    }
+    @keyframes account-in {
+      from {
+        opacity: 0;
+        transform: scale(0.96) translateY(-4px);
+      }
+    }
+  }
+
+  .account-item {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.75rem;
+    font-weight: 500;
+    color: var(--color-ink);
+    text-decoration: none;
+    transition: background-color 120ms ease;
+  }
+  .account-item:hover,
+  .account-item:focus-visible {
+    background: var(--color-paper-sunk);
+  }
+  .account-item-primary {
+    justify-content: center;
+    background: var(--color-accent);
+    color: var(--color-paper-raised);
+    font-weight: 600;
+  }
+  .account-item-primary:hover,
+  .account-item-primary:focus-visible {
+    background: var(--color-accent-strong);
+  }
+</style>
+
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>('.account-toggle');
+  const menu = document.getElementById('account-menu');
+
+  if (toggle && menu) {
+    const items = () => [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+
+    const setOpen = (open: boolean, focusFirst = false) => {
+      toggle.setAttribute('aria-expanded', String(open));
+      menu.hidden = !open;
+      if (open && focusFirst) items()[0]?.focus();
+    };
+
+    toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
+    toggle.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        setOpen(true, true);
+      }
+    });
+
+    menu.addEventListener('keydown', (event) => {
+      const list = items();
+      const i = list.indexOf(document.activeElement as HTMLElement);
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        list[(i + 1) % list.length]?.focus();
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        list[(i - 1 + list.length) % list.length]?.focus();
+      } else if (event.key === 'Tab') {
+        setOpen(false);
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !menu.hidden) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+    document.addEventListener('click', (event) => {
+      if (!menu.hidden && !(event.target as Element).closest('.account')) setOpen(false);
+    });
+  }
+</script>

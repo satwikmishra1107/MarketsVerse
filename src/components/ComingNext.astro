@@ -1,0 +1,16 @@
+---
+import ArrowRight from './ArrowRight.astro';
+
+interface Props {
+  title: string;
+  intro: string;
+}
+const { title, intro } = Astro.props;
+---
+
+<section class="container-page py-20 sm:py-28">
+  <h1 class="max-w-[18ch] text-title font-medium">{title}</h1>
+  <p class="mt-5 max-w-[52ch] text-lead text-ink-soft">{intro}</p>
+  <slot />
+  <a href="/" class="arrow-link mt-10">Back to home <ArrowRight /></a>
+</section>

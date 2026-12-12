@@ -1,0 +1,10 @@
+---
+interface Props {
+  class?: string;
+}
+const { class: className = '' } = Astro.props;
+---
+
+<span class:list={['font-brand text-[1.6875rem] leading-none font-semibold tracking-[-0.02em] text-ink', className]}>
+  Markets<span class="text-accent">Verse</span>
+</span>

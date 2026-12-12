@@ -1,0 +1,192 @@
+---
+import { DEFAULT_H, DEFAULT_W, dupattaFrame } from '@/lib/strip';
+
+interface Props {
+  /** Element the S should end just below (e.g. the main button), so it fits the text on tall layouts. */
+  anchor?: string;
+}
+const { anchor } = Astro.props;
+
+const first = dupattaFrame(0);
+---
+
+<div class="dupatta pointer-events-none absolute inset-0 -z-10" aria-hidden="true" data-anchor={anchor}>
+  <svg class="size-full overflow-visible" viewBox={`0 0 ${DEFAULT_W} ${DEFAULT_H}`} preserveAspectRatio="xMinYMin slice" fill="none">
+    <defs>
+      <filter id="dupatta-shadow" filterUnits="userSpaceOnUse" x="-200" y="-200" width="4000" height="4000">
+        <feGaussianBlur stdDeviation="16"></feGaussianBlur>
+      </filter>
+      <linearGradient id="dupatta-front" gradientUnits="objectBoundingBox" x1="0" y1="1" x2="1" y2="0">
+        <stop offset="0" class="stop-front-a"></stop>
+        <stop offset="0.6" class="stop-front-b"></stop>
+        <stop offset="1" class="stop-front-a"></stop>
+      </linearGradient>
+      <linearGradient id="dupatta-back" gradientUnits="objectBoundingBox" x1="0" y1="1" x2="1" y2="0">
+        <stop offset="0" class="stop-back-a"></stop>
+        <stop offset="1" class="stop-back-b"></stop>
+      </linearGradient>
+      <!-- A soft streak of light that drifts across the glass -->
+      <linearGradient id="dupatta-glint" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="320" y2="-140">
+        <stop offset="0" stop-color="white" stop-opacity="0"></stop>
+        <stop offset="0.5" stop-color="white" stop-opacity="0.6"></stop>
+        <stop offset="1" stop-color="white" stop-opacity="0"></stop>
+      </linearGradient>
+    </defs>
+
+    <path class="dupatta-shadow" d={first.outline} transform="translate(6 20)" filter="url(#dupatta-shadow)"></path>
+    <path class="dupatta-back" d={first.back}></path>
+    <path class="dupatta-front" d={first.front}></path>
+    <path class="dupatta-glint" d={first.front}></path>
+    <path class="dupatta-hem" d={first.hem}></path>
+    <path class="dupatta-rim" d={first.rim}></path>
+  </svg>
+</div>
+
+<style>
+  /* The cloth dissolves as it leaves through the top, so its end is never seen */
+  .dupatta {
+    mask-image: linear-gradient(to bottom, transparent 0, black 14%);
+  }
+
+  .stop-front-a {
+    stop-color: oklch(0.89 0.045 152);
+    stop-opacity: 0.62;
+  }
+  .stop-front-b {
+    stop-color: oklch(0.94 0.03 140);
+    stop-opacity: 0.48;
+  }
+  .stop-back-a {
+    stop-color: oklch(0.74 0.07 158);
+    stop-opacity: 0.55;
+  }
+  .stop-back-b {
+    stop-color: oklch(0.8 0.06 155);
+    stop-opacity: 0.5;
+  }
+
+  .dupatta-shadow {
+    fill: oklch(0.31 0.052 162);
+    fill-opacity: 0.11;
+  }
+  .dupatta-front {
+    fill: url(#dupatta-front);
+  }
+  .dupatta-back {
+    fill: url(#dupatta-back);
+  }
+  .dupatta-glint {
+    fill: url(#dupatta-glint);
+  }
+  .dupatta-rim {
+    stroke: white;
+    stroke-opacity: 0.8;
+    stroke-width: 1.25;
+    stroke-linejoin: round;
+  }
+  .dupatta-hem {
+    stroke: var(--color-accent);
+    stroke-opacity: 0.32;
+    stroke-width: 1;
+    stroke-linejoin: round;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .dupatta {
+      /* `backwards` so the wipe's clip-path is gone once it finishes and nothing gets cut off */
+      animation: dupatta-in 3200ms var(--ease-in-out) 200ms backwards;
+    }
+    @keyframes dupatta-in {
+      from {
+        clip-path: inset(0 100% 0 0);
+        opacity: 0.4;
+      }
+      to {
+        clip-path: inset(0 0 0 0);
+        opacity: 1;
+      }
+    }
+  }
+</style>
+
+<script>
+  import { dupattaFrame } from '@/lib/strip';
+
+  const root = document.querySelector<HTMLElement>('.dupatta');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  if (root) {
+    const svg = root.querySelector('svg')!;
+    const part = (name: string) => root.querySelector<SVGPathElement>(`.dupatta-${name}`)!;
+    const shadow = part('shadow');
+    const back = part('back');
+    const front = part('front');
+    const glint = part('glint');
+    const hem = part('hem');
+    const rim = part('rim');
+    const glintGradient = root.querySelector<SVGLinearGradientElement>('#dupatta-glint')!;
+
+    let width = 0;
+    let height = 0;
+    let curveHeight = 0;
+    const startedAt = performance.now();
+
+    const render = (time: number) => {
+      const f = dupattaFrame(time, width, height, curveHeight);
+      shadow.setAttribute('d', f.outline);
+      back.setAttribute('d', f.back);
+      front.setAttribute('d', f.front);
+      glint.setAttribute('d', f.front);
+      hem.setAttribute('d', f.hem);
+      rim.setAttribute('d', f.rim);
+
+      // The glint travels up the ribbon every ~14 seconds.
+      const p = (time / 14) % 1;
+      glintGradient.setAttribute(
+        'gradientTransform',
+        `translate(${(width * (p * 1.1 - 0.2)).toFixed(0)} ${(height * (0.75 - p * 0.9)).toFixed(0)})`,
+      );
+    };
+
+    // Draw in real pixels so the cloth never stretches.
+    const anchorEl = root.dataset.anchor ? document.querySelector(root.dataset.anchor) : null;
+
+    const resize = () => {
+      const box = root.getBoundingClientRect();
+      // End the S just below the anchor, so it hugs the text instead of the whole section.
+      curveHeight = anchorEl
+        ? Math.min(box.height, anchorEl.getBoundingClientRect().bottom - box.top + 48)
+        : box.height;
+      width = Math.round(box.width);
+      height = Math.round(box.height);
+      svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      render((performance.now() - startedAt) / 1000);
+    };
+    new ResizeObserver(resize).observe(root);
+    resize();
+
+    const FRAME_MS = 1000 / 30; // a slow drift doesn't need 60fps
+    let visible = true;
+    let raf = 0;
+    let last = 0;
+
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      if (now - last < FRAME_MS) return;
+      last = now;
+      render((now - startedAt) / 1000);
+    };
+
+    const update = () => {
+      cancelAnimationFrame(raf);
+      if (visible && !reduceMotion.matches && !document.hidden) raf = requestAnimationFrame(tick);
+    };
+
+    new IntersectionObserver((entries) => {
+      visible = entries.some((e) => e.isIntersecting);
+      update();
+    }).observe(root);
+    document.addEventListener('visibilitychange', update);
+    reduceMotion.addEventListener('change', update);
+  }
+</script>

@@ -1,0 +1,22 @@
+---
+import Base from '@/layouts/Base.astro';
+import ComingNext from '@/components/ComingNext.astro';
+import { photoCredits } from '@/data/site';
+---
+
+<Base title="Photo credits">
+  <ComingNext title="Photo credits" intro="The photographs on MarketsVerse come from Pexels contributors. Thank you to each of them.">
+    <ul class="mt-10 max-w-2xl border-t border-line">
+      {
+        photoCredits.map((c) => (
+          <li class="flex flex-wrap justify-between gap-x-6 gap-y-1 border-b border-line py-4">
+            <span class="text-ink-soft">{c.use}</span>
+            <a href={c.href} class="font-semibold text-ink hover:text-accent">
+              {c.author}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </ComingNext>
+</Base>

@@ -1,0 +1,63 @@
+---
+import { nav, socials } from '@/data/site';
+import Wordmark from './Wordmark.astro';
+import SocialIcon from './SocialIcon.astro';
+
+const year = new Date().getFullYear();
+---
+
+<footer class="mt-auto border-t border-line bg-paper-sunk">
+  <div class="container-page grid gap-12 py-14 sm:py-16 md:grid-cols-[1.4fr_1fr_1fr]">
+    <div class="max-w-sm">
+      <Wordmark />
+      <p class="mt-4 text-ink-soft">Learn the markets, together. A calm place to understand money, one week at a time.</p>
+      <ul class="mt-6 flex flex-wrap gap-1" aria-label="MarketsVerse on social media">
+        {
+          socials.map((s) => (
+            <li>
+              <a
+                href={s.href}
+                class="inline-flex size-11 items-center justify-center rounded-full text-ink-soft transition-colors duration-150 hover:bg-paper hover:text-accent"
+                aria-label={s.name}
+              >
+                <SocialIcon name={s.icon} />
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    <nav aria-label="Explore">
+      <h2 class="font-sans text-small font-semibold text-ink">Explore</h2>
+      <ul class="mt-4 space-y-2.5">
+        {
+          nav.map((item) => (
+            <li>
+              <a href={item.href} class="text-ink-soft no-underline hover:text-ink hover:underline">
+                {item.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <nav aria-label="MarketsVerse">
+      <h2 class="font-sans text-small font-semibold text-ink">MarketsVerse</h2>
+      <ul class="mt-4 space-y-2.5">
+        <li><a href="/about" class="text-ink-soft no-underline hover:text-ink hover:underline">About us</a></li>
+        <li><a href="/community" class="text-ink-soft no-underline hover:text-ink hover:underline">Join the community</a></li>
+        <li><a href="/signin" class="text-ink-soft no-underline hover:text-ink hover:underline">Sign in</a></li>
+        <li><a href="/credits" class="text-ink-soft no-underline hover:text-ink hover:underline">Photo credits</a></li>
+      </ul>
+    </nav>
+  </div>
+
+  <div class="container-page border-t border-line py-6 text-caption text-ink-faint sm:flex sm:justify-between sm:gap-8">
+    <p>© {year} MarketsVerse. Made in India.</p>
+    <p class="mt-2 max-w-xl sm:mt-0 sm:text-end">
+      Everything on MarketsVerse is for learning only. It is not investment advice. Please do your own research before you invest.
+    </p>
+  </div>
+</footer>
