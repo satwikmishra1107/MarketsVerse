@@ -1,0 +1,4 @@
+# pnpm 11+ reads build-script permissions from here (it ignores the "pnpm" field in package.json).
+allowBuilds:
+  esbuild: true
+  sharp: true
