@@ -1,6 +1,3 @@
-// Site-wide content. Everything marked PLACEHOLDER is draft copy to replace
-// with real details before launch.
-
 export const nav = [
   { label: 'Community', href: '/community' },
   { label: 'Learn', href: '/learn' },
@@ -9,8 +6,7 @@ export const nav = [
   { label: 'Newsletter', href: '/newsletter' },
   { label: 'MarketMate', href: '/market-mate', soon: true },
 ] as const;
-
-// PLACEHOLDER: swap in the real profile URLs.
+  
 export const socials = [
   { name: 'Instagram', href: 'https://instagram.com/', icon: 'instagram' },
   { name: 'YouTube', href: 'https://youtube.com/', icon: 'youtube' },
