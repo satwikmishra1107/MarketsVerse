@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Astro + React (islands) + TypeScript + Tailwind CSS v4, Astro Node adapter as the backend. Supabase (Postgres, Google Auth, Storage via supabase-js). Resend for email from @marketsverse.in. Tiptap editor in our own /admin panel. Hosted on Hostinger Premium (Node web app, deploy from GitHub); domain marketsverse.in stays on Hostinger. Supabase region: Mumbai.
+Astro + React (islands) + TypeScript + Tailwind CSS v4, Astro Node adapter as the backend. Hostinger's own MariaDB database (MySQL-compatible), Better Auth for Google sign-in, uploaded files stored on the Hostinger disk. Resend for email from @marketsverse.in. Tiptap editor in our own /admin panel. Hosted on Hostinger Premium (Node web app, deploy from GitHub); domain marketsverse.in stays on Hostinger.
 
 Hosting limits to respect: app sleeps when idle (cron ping keeps it warm), no always-running workers (use cron + Resend scheduled sends), 120s request limit (batch email sends), no inbound WebSockets.
 

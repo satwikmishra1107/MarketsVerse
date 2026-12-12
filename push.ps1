@@ -15,7 +15,7 @@ git add .
 $message = Read-Host "Enter commit message"
 
 if ([string]::IsNullOrWhiteSpace($message)) {
-    $message = "Update portfolio"
+    $message = "Updated MarketsVerse"
 }
 
 git commit -m "$message"

@@ -80,7 +80,7 @@ export function dupattaFrame(time: number, w = DEFAULT_W, h = DEFAULT_H, curveH 
   const spine = w < NARROW_BELOW ? narrowSpine : wideSpine;
   // Fabric width follows the screen, within sensible limits.
   const fabric = Math.min(Math.max(w * 0.032, 20), 46);
-  const twist = 0.55 + time * 0.22;
+  const twist = 0.55 + time * 0.3;
   const sway = time * 0.38;
   const swayAmp = Math.min(w, h) * (0.012 + 0.004 * Math.sin(time * 0.27));
 
