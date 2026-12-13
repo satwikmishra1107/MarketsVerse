@@ -11,14 +11,17 @@ if (blocked) return blocked;
 const users = await listUsersWithRoles();
 const pending = await countPendingByRole();
 
-const mentors = users.filter((user) => user.roles.includes('host')).length;
+const educators = users.filter((user) => user.roles.includes('educator')).length;
 const writers = users.filter((user) => user.roles.includes('writer')).length;
+const mentors = users.filter((user) => user.roles.includes('mentor')).length;
+const totalPending = pending.educator + pending.writer + pending.mentor;
 
 const cards = [
-  { label: 'Mentor applications waiting', value: pending.host, href: '/admin/webinars', highlight: pending.host > 0 },
+  { label: 'Applications waiting', value: totalPending, href: '/admin/applications', highlight: totalPending > 0 },
   { label: 'People signed up', value: users.length, href: '/admin/people', highlight: false },
-  { label: 'Mentors', value: mentors, href: '/admin/people', highlight: false },
+  { label: 'Educators', value: educators, href: '/admin/people', highlight: false },
   { label: 'Writers', value: writers, href: '/admin/people', highlight: false },
+  { label: 'Mentors', value: mentors, href: '/admin/people', highlight: false },
 ];
 ---
 
@@ -27,7 +30,7 @@ const cards = [
   <h1 class="mt-3 text-title font-medium">Overview</h1>
   <p class="mt-3 max-w-[60ch] text-ink-soft">What needs your attention across MarketsVerse.</p>
 
-  <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
     {
       cards.map((card) => (
         <li>

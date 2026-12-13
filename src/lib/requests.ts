@@ -2,9 +2,12 @@ import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { db } from './db';
 import { ROLES, type Role } from './roles';
 
+// Form answers saved as JSON. Each role's form decides the shape.
+export type Answers = Record<string, unknown>;
+
 // Saves a new application. Returns false if one is already pending
 // (the database's unique key blocks a second one, even if two forms are sent at once).
-export async function createRequest(userId: string, role: Role, answers: Record<string, string>): Promise<boolean> {
+export async function createRequest(userId: string, role: Role, answers: Answers): Promise<boolean> {
   try {
     await db.query(
       `INSERT INTO role_requests (user_id, role_id, answers)
@@ -20,9 +23,9 @@ export async function createRequest(userId: string, role: Role, answers: Record<
   }
 }
 
-// How many applications are waiting for each role, e.g. { admin: 0, host: 3, writer: 1 }
+// How many applications are waiting for each role, e.g. { admin: 0, educator: 3, writer: 1, mentor: 0 }
 export async function countPendingByRole(): Promise<Record<Role, number>> {
-  const counts = { admin: 0, host: 0, writer: 0 } satisfies Record<Role, number>;
+  const counts = { admin: 0, educator: 0, writer: 0, mentor: 0 } satisfies Record<Role, number>;
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT roles.name, COUNT(*) AS total
      FROM role_requests
@@ -47,7 +50,7 @@ export function isRequestStatus(value: unknown): value is RequestStatus {
 export interface RoleRequest {
   id: number;
   role: Role;
-  answers: Record<string, string>;
+  answers: Answers;
   status: RequestStatus;
   createdAt: Date;
   reviewComment: string | null;
@@ -99,14 +102,21 @@ function toRoleRequest(row: RowDataPacket): RoleRequest {
   };
 }
 
-// Applications for one role with one status. Pending ones oldest first, so the longest-waiting is on top.
-export async function listRequests(role: Role, status: RequestStatus): Promise<RoleRequest[]> {
+// Applications with one status, for one role or (with null) every role.
+// Pending ones oldest first, so the longest-waiting is on top.
+export async function listRequests(role: Role | null, status: RequestStatus): Promise<RoleRequest[]> {
   const order = status === 'pending' ? 'role_requests.created_at ASC' : 'role_requests.reviewed_at DESC';
+  let roleFilter = '';
+  const params: string[] = [status];
+  if (role) {
+    roleFilter = 'AND roles.name = ?';
+    params.push(role);
+  }
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT ${requestColumns}
-     WHERE roles.name = ? AND role_requests.status = ?
+     WHERE role_requests.status = ? ${roleFilter}
      ORDER BY ${order}`,
-    [role, status],
+    params,
   );
   return rows.map(toRoleRequest);
 }

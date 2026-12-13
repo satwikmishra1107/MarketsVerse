@@ -1,8 +1,8 @@
 ---
 import Base from '@/layouts/Base.astro';
 import { ROLE_NAMES } from '@/lib/roles';
-import { listRequestsForUser, type RoleRequest } from '@/lib/requests';
-import { mentorAnswerRows, safeLink, type AnswerRow } from '@/lib/mentor-form';
+import { listRequestsForUser } from '@/lib/requests';
+import { answerRows, uploadIdsOf } from '@/lib/application-form';
 
 export const prerender = false;
 
@@ -17,12 +17,9 @@ const applications = await listRequestsForUser(user.id);
 const pickedId = Number(Astro.url.searchParams.get('id'));
 const picked = applications.find((application) => application.id === pickedId) ?? null;
 
-// Each role has its own form; roles without one yet show the raw answers
-function answerRowsFor(application: RoleRequest): AnswerRow[] {
-  if (application.role === 'host') {
-    return mentorAnswerRows(application.answers);
-  }
-  return Object.entries(application.answers).map(([label, value]) => ({ label, value }));
+let pickedUploads = { photo: 0, governmentId: 0 };
+if (picked) {
+  pickedUploads = uploadIdsOf(picked.answers);
 }
 
 const formatDate = (date: Date) => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(date);
@@ -44,8 +41,8 @@ const statusText = {
       applications.length === 0 && (
         <div class="panel mt-10 max-w-[36rem]">
           <p class="text-ink-soft">You haven't applied for anything yet.</p>
-          <a href="/webinars/become-a-mentor" class="btn btn-primary mt-6">
-            Become a mentor
+          <a href="/apply" class="btn btn-primary mt-6">
+            Apply to join
           </a>
         </div>
       )
@@ -95,16 +92,29 @@ const statusText = {
                 )}
 
                 <dl class="mt-6 divide-y divide-line border-y border-line">
-                  {answerRowsFor(picked).map((row) => (
+                  {pickedUploads.photo > 0 && (
+                    <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
+                      <dt class="text-small text-ink-faint">Profile photo</dt>
+                      <dd>
+                        <img src={`/api/uploads/${pickedUploads.photo}`} alt="Your profile photo" width="64" height="64" class="size-16 rounded-full object-cover" />
+                      </dd>
+                    </div>
+                  )}
+                  {answerRows(picked.answers).map((row) => (
                     <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
                       <dt class="text-small text-ink-faint">{row.label}</dt>
                       <dd class="min-w-0 whitespace-pre-line [overflow-wrap:anywhere]">{row.value}</dd>
                     </div>
                   ))}
-                  {safeLink(picked.answers) && (
+                  {pickedUploads.governmentId > 0 && (
                     <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
-                      <dt class="text-small text-ink-faint">Link</dt>
-                      <dd class="min-w-0 break-all">{safeLink(picked.answers)}</dd>
+                      <dt class="text-small text-ink-faint">Government ID</dt>
+                      <dd>
+                        Uploaded.{' '}
+                        <a href={`/api/uploads/${pickedUploads.governmentId}`} target="_blank" rel="noopener" class="font-medium text-accent">
+                          View
+                        </a>
+                      </dd>
                     </div>
                   )}
                 </dl>

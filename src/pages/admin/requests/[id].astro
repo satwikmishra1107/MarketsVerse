@@ -1,8 +1,8 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
-import { requireRole } from '@/lib/roles';
+import { ROLE_NAMES, requireRole } from '@/lib/roles';
 import { getRequest, reviewRequest } from '@/lib/requests';
-import { mentorAnswerRows, safeLink } from '@/lib/mentor-form';
+import { answerRows, headlineOf, isWebLink, uploadIdsOf } from '@/lib/application-form';
 
 export const prerender = false;
 
@@ -41,13 +41,19 @@ if (Astro.request.method === 'POST' && request.status === 'pending') {
       return Astro.redirect(`/admin/requests/${request.id}`);
     }
     // Back to the list, ready for the next one
-    return Astro.redirect('/admin/webinars');
+    return Astro.redirect('/admin/applications');
   }
 }
 
 const answers = request.answers;
-const rows = mentorAnswerRows(answers);
-const link = safeLink(answers);
+const rows = answerRows(answers);
+const uploads = uploadIdsOf(answers);
+
+// Their uploaded photo, or their Google photo for applications sent before uploads existed
+let photo = request.applicant.image;
+if (uploads.photo) {
+  photo = `/api/uploads/${uploads.photo}`;
+}
 
 const formatDate = (date: Date) =>
   new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(date);
@@ -59,18 +65,18 @@ const statusText = {
 };
 ---
 
-<AdminLayout title={request.applicant.name} section="/admin/webinars">
-  <a href="/admin/webinars" class="back-link">
+<AdminLayout title={request.applicant.name} section="/admin/applications">
+  <a href="/admin/applications" class="back-link">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="m15 6-6 6 6 6"></path>
     </svg>
-    Mentor applications
+    Applications
   </a>
 
   <header class="mt-6 flex flex-wrap items-center gap-5">
     {
-      request.applicant.image ? (
-        <img src={request.applicant.image} alt="" width="88" height="88" referrerpolicy="no-referrer" class="size-22 flex-none rounded-full object-cover" />
+      photo ? (
+        <img src={photo} alt="" width="88" height="88" referrerpolicy="no-referrer" class="size-22 flex-none rounded-full object-cover" />
       ) : (
         <span class="grid size-22 flex-none place-items-center rounded-full bg-accent-wash text-[2rem] font-semibold text-accent-strong">
           {request.applicant.name.charAt(0)}
@@ -78,8 +84,9 @@ const statusText = {
       )
     }
     <div class="min-w-0">
-      <h1 class="text-heading font-medium">{request.applicant.name}</h1>
-      <p class="mt-1 text-ink-soft">{answers.headline}</p>
+      <p class="text-small font-medium text-accent">Wants to be: {ROLE_NAMES[request.role]}</p>
+      <h1 class="mt-1 text-heading font-medium">{request.applicant.name}</h1>
+      <p class="mt-1 text-ink-soft">{headlineOf(answers)}</p>
       <p class="mt-1 truncate text-small text-ink-faint">{request.applicant.email}</p>
     </div>
     <span class:list={['status', `status-${request.status}`]}>{statusText[request.status]}</span>
@@ -95,17 +102,25 @@ const statusText = {
         rows.map((row) => (
           <div class="grid gap-1 py-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-6">
             <dt class="text-small text-ink-faint">{row.label}</dt>
-            <dd class:list={['min-w-0 whitespace-pre-line [overflow-wrap:anywhere]', row.flag && 'flagged']}>{row.value}</dd>
+            {row.isLink && isWebLink(row.value) ? (
+              <dd class="min-w-0">
+                <a href={row.value} target="_blank" rel="noopener noreferrer nofollow" class="break-all text-accent">
+                  {row.value}
+                </a>
+              </dd>
+            ) : (
+              <dd class:list={['min-w-0 whitespace-pre-line [overflow-wrap:anywhere]', row.flag && 'flagged']}>{row.value}</dd>
+            )}
           </div>
         ))
       }
       {
-        link && (
+        uploads.governmentId > 0 && (
           <div class="grid gap-1 py-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-6">
-            <dt class="text-small text-ink-faint">Link</dt>
-            <dd class="min-w-0">
-              <a href={link} target="_blank" rel="noopener noreferrer nofollow" class="break-all text-accent">
-                {link}
+            <dt class="text-small text-ink-faint">Government ID</dt>
+            <dd>
+              <a href={`/api/uploads/${uploads.governmentId}`} target="_blank" rel="noopener" class="btn btn-quiet min-h-10 px-4 text-small">
+                Open ID
               </a>
             </dd>
           </div>

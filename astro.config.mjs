@@ -19,7 +19,11 @@ export default defineConfig({
   site: 'https://marketsverse.in',
   // Pages are pre-built unless they set `export const prerender = false`
   output: 'static',
-  adapter: node({ mode: 'standalone' }),
+  adapter: node({
+    mode: 'standalone',
+    // Largest request the server accepts (12 MB). Enough for an application with a photo and an ID.
+    bodySizeLimit: 12 * 1024 * 1024,
+  }),
   integrations: [react(), copyStartFile],
   vite: {
     plugins: [tailwindcss()],

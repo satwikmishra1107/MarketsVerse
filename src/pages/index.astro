@@ -5,8 +5,8 @@ import ArrowRight from '@/components/ArrowRight.astro';
 import Strip from '@/components/Strip.astro';
 import Offerings from '@/components/Offerings.astro';
 
-import wallIllustration from '@/assets/illustrations/MarketsVerseCommunityDoodleNOBG.png';
-import communityPhoto from '@/assets/photos/FinanceCommunity.jpg';
+import communityPhoto from '@/assets/illustrations/MarketsVerseCommunityDoodleNOBG.png';
+import FinancePhoto from '@/assets/photos/FinanceCommunity.jpg';
 ---
 
 <Base>
@@ -50,7 +50,7 @@ import communityPhoto from '@/assets/photos/FinanceCommunity.jpg';
 
         <figure class="rise mt-12 lg:col-span-5 lg:mt-0" style="--i:3">
           <Image
-            src={wallIllustration}
+            src={communityPhoto}
             alt="A doodle of a group of young friends chatting about a rising chart in a notebook, while a newcomer walks over and waves hello."
             widths={[480, 720]}
             sizes="(min-width: 64rem) 32rem, calc(100vw - 2rem)"
@@ -96,7 +96,7 @@ import communityPhoto from '@/assets/photos/FinanceCommunity.jpg';
   <section class="pb-24 sm:pb-32" aria-labelledby="close-title">
     <figure>
       <Image
-        src={communityPhoto}
+        src={FinancePhoto}
         alt="A group of college students sitting together on a campus bench under a tree, smiling."
         widths={[640, 960, 1280, 1920, 2400]}
         sizes="100vw"

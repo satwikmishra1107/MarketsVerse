@@ -1,0 +1,1205 @@
+---
+import { Image } from 'astro:assets';
+import Base from '@/layouts/Base.astro';
+import ArrowRight from '@/components/ArrowRight.astro';
+import illustration from '@/assets/illustrations/MarketVerseCollaborate.png';
+import { APPLY_ROLES, ROLE_NAMES, ROLE_DESCRIPTIONS, isApplyRole, type ApplyRole } from '@/lib/roles';
+import { createRequest, listRequestsForUser, type Answers, type RoleRequest } from '@/lib/requests';
+import { checkFile, saveUpload, deleteUploads } from '@/lib/uploads';
+import { readApplication, startingValues, MAX_EXPERIENCES, FIRST_YEAR } from '@/lib/application-form';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+const myRoles = Astro.locals.roles;
+
+// ?role=educator picks that role, e.g. from the "Become an educator" button
+const askedFor = Astro.url.searchParams.get('role');
+let requestedRole: ApplyRole | null = null;
+if (isApplyRole(askedFor)) {
+  requestedRole = askedFor;
+}
+
+let applications: RoleRequest[] = [];
+if (user) {
+  applications = await listRequestsForUser(user.id);
+}
+const pendingRoles = applications.filter((application) => application.status === 'pending').map((application) => application.role);
+
+// Roles they can apply for now: not one they have, and not one already waiting for review
+const availableRoles = APPLY_ROLES.filter((role) => !myRoles.includes(role) && !pendingRoles.includes(role));
+
+// Tick the role they came for, e.g. Educator from "Become an educator"
+const startingRoles: string[] = [];
+if (requestedRole && availableRoles.includes(requestedRole)) {
+  startingRoles.push(requestedRole);
+}
+let values = startingValues(startingRoles);
+let errors: Record<string, string> = {};
+
+if (Astro.request.method === 'POST' && user) {
+  const form = await Astro.request.formData();
+  const result = readApplication(form);
+  values = result.values;
+  errors = result.errors;
+
+  // Only roles they can still apply for count
+  const chosenRoles = availableRoles.filter((role) => values.roles.includes(role));
+  if (chosenRoles.length === 0) {
+    errors.role = 'Choose at least one role.';
+  }
+
+  const photo = await checkFile(form.get('photo'), 'photo');
+  if (typeof photo === 'string') {
+    errors.photo = photo;
+  }
+  const governmentId = await checkFile(form.get('governmentId'), 'government_id');
+  if (typeof governmentId === 'string') {
+    errors.governmentId = governmentId;
+  }
+
+  if (Object.keys(errors).length === 0 && typeof photo !== 'string' && typeof governmentId !== 'string') {
+    const photoUploadId = await saveUpload(user.id, 'photo', photo);
+    const governmentIdUploadId = await saveUpload(user.id, 'government_id', governmentId);
+
+    // Roles are saved in their own column, so they're left out of the answers
+    const answers: Answers = { ...values, photoUploadId, governmentIdUploadId, agreedToRules: 'yes' };
+    delete answers.roles;
+
+    // One application per role, all sharing the same answers and files, so each role is reviewed on its own
+    let savedCount = 0;
+    for (const role of chosenRoles) {
+      const saved = await createRequest(user.id, role, answers);
+      if (saved) {
+        savedCount++;
+      }
+    }
+    if (savedCount === 0) {
+      // They were all already waiting (e.g. the form was sent twice), so these files aren't needed
+      await deleteUploads([photoUploadId, governmentIdUploadId]);
+    }
+    // Reload with a normal GET, so refreshing doesn't send the form again
+    return Astro.redirect(`/apply?sent=${chosenRoles.join(',')}`);
+  }
+}
+
+// After sending: ?sent=educator,mentor lists what they applied for
+const sentRoles = (Astro.url.searchParams.get('sent') ?? '').split(',').filter((role) => isApplyRole(role) && pendingRoles.includes(role));
+
+// What to show on the right
+let view: 'signIn' | 'sent' | 'alreadyHas' | 'pending' | 'nothingLeft' | 'form' = 'form';
+if (!user) {
+  view = 'signIn';
+} else if (sentRoles.length > 0) {
+  view = 'sent';
+} else if (requestedRole && myRoles.includes(requestedRole)) {
+  view = 'alreadyHas';
+} else if (requestedRole && pendingRoles.includes(requestedRole)) {
+  view = 'pending';
+} else if (availableRoles.length === 0) {
+  view = 'nothingLeft';
+}
+
+const article = (role: ApplyRole) => (role === 'educator' ? 'an' : 'a');
+
+// e.g. "an educator and a mentor"
+function rolesInWords(roles: string[]): string {
+  const words: string[] = [];
+  for (const role of roles) {
+    if (isApplyRole(role)) {
+      words.push(`${article(role)} ${ROLE_NAMES[role].toLowerCase()}`);
+    }
+  }
+  return words.join(' and ');
+}
+
+let title = 'Apply to join MarketsVerse';
+if (requestedRole) {
+  title = `Become ${rolesInWords([requestedRole])}`;
+}
+const signInLink = `/signin?next=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`;
+
+const thisYear = new Date().getFullYear();
+const years: number[] = [];
+for (let year = thisYear; year >= FIRST_YEAR; year--) {
+  years.push(year);
+}
+
+const hasErrors = Object.keys(errors).length > 0;
+---
+
+<Base title={title} description="Teach, write or mentor on MarketsVerse and help people in India understand money.">
+  <!-- Desktop: picture and intro on the left 60%, form in a full-height panel on the right 40% -->
+  <section class="apply-layout">
+    <!-- Stays in view on desktop while the form on the right scrolls -->
+    <div class="apply-intro">
+      <p class="text-small font-medium tracking-[0.16em] text-ink-faint uppercase">Join MarketsVerse</p>
+      <h1 class="mt-3 text-[clamp(1.875rem,1.4rem+1.2vw,2.5rem)] leading-tight font-medium tracking-[-0.025em]">{title}</h1>
+      <p class="mt-3 max-w-[46ch] text-ink-soft">Help people in India understand money: markets, the economy, crypto, careers in finance and AI.</p>
+
+      <Image
+        src={illustration}
+        alt="A person working happily on a laptop, surrounded by charts, gears and a rocket taking off"
+        widths={[400, 700, 1000, 1300]}
+        sizes="(min-width: 64rem) 55vw, (min-width: 40rem) 30rem, 90vw"
+        class="illustration"
+        loading="eager"
+      />
+
+      {
+        applications.length > 0 && (
+          <a href="/account/applications" class="arrow-link mt-8">
+            Previous applications <ArrowRight />
+          </a>
+        )
+      }
+    </div>
+
+    <div class="apply-form-side">
+      {
+        view === 'signIn' && (
+          <div class="panel text-center">
+            <h2 class="text-heading font-medium">Sign in to apply</h2>
+            <p class="mt-3 text-ink-soft">Sign in with Google to start your application.</p>
+            <a href={signInLink} class="btn btn-primary mt-6">
+              Sign in with Google
+            </a>
+          </div>
+        )
+      }
+
+      {
+        view === 'sent' && (
+          <div class="panel text-center" role="status">
+            <h2 class="text-heading font-medium">Application sent</h2>
+            <p class="mt-3 text-ink-soft">
+              Thanks for applying to be {rolesInWords(sentRoles)}. It takes around 24 hours to get verified, and we'll let you know by email.
+            </p>
+            <a href="/account/applications" class="btn btn-quiet mt-6">
+              See my applications
+            </a>
+          </div>
+        )
+      }
+
+      {
+        view === 'alreadyHas' && requestedRole && (
+          <div class="panel text-center">
+            <h2 class="text-heading font-medium">
+              You're already {article(requestedRole)} {ROLE_NAMES[requestedRole].toLowerCase()}
+            </h2>
+            <p class="mt-3 text-ink-soft">Thanks for being part of MarketsVerse.</p>
+            {availableRoles.length > 0 && (
+              <a href="/apply" class="btn btn-quiet mt-6">
+                Apply for another role
+              </a>
+            )}
+          </div>
+        )
+      }
+
+      {
+        view === 'pending' && (
+          <div class="panel text-center" role="status">
+            <h2 class="text-heading font-medium">Your request is already pending</h2>
+            <p class="mt-3 text-ink-soft">We're checking your application. It takes around 24 hours to get verified, and we'll let you know by email.</p>
+            <div class="mt-6 flex flex-wrap justify-center gap-3">
+              <a href="/account/applications" class="btn btn-quiet">
+                See my applications
+              </a>
+              {availableRoles.length > 0 && (
+                <a href="/apply" class="btn btn-quiet">
+                  Apply for another role
+                </a>
+              )}
+            </div>
+          </div>
+        )
+      }
+
+      {
+        view === 'nothingLeft' && (
+          <div class="panel text-center">
+            <h2 class="text-heading font-medium">Nothing left to apply for</h2>
+            <p class="mt-3 text-ink-soft">You already have, or have applied for, every role.</p>
+            <a href="/account/applications" class="btn btn-quiet mt-6">
+              See my applications
+            </a>
+          </div>
+        )
+      }
+
+      {
+        view === 'form' && (
+          <form method="post" enctype="multipart/form-data" class="panel" novalidate data-apply-form>
+            <ol class="stepper" aria-label="Application steps" data-stepper hidden>
+              <li data-stepper-item>
+                <span class="stepper-number">1</span> About you
+              </li>
+              <li data-stepper-item>
+                <span class="stepper-number">2</span> Experience
+              </li>
+              <li data-stepper-item>
+                <span class="stepper-number">3</span> ID and rules
+              </li>
+            </ol>
+
+            {hasErrors && (
+              <p class="error-summary" role="alert">
+                Some answers need fixing. Your photo and ID weren't saved, so please choose them again.
+              </p>
+            )}
+
+            <!-- Step 1 -->
+            <fieldset class="step" data-step>
+              <legend class="step-title">About you</legend>
+
+              <fieldset class="field" data-error={errors.role ? '' : undefined}>
+                <legend>Which roles do you want?</legend>
+                {availableRoles.length > 1 && <p class="hint">Choose one or both.</p>}
+                <div class="role-cards" data-role-choices>
+                  {availableRoles.map((role) => (
+                    <label class="role-card">
+                      <input type="checkbox" name="role" value={role} checked={values.roles.includes(role)} />
+                      <span>
+                        <span class="block font-medium">{ROLE_NAMES[role]}</span>
+                        <span class="block text-small text-ink-soft">{ROLE_DESCRIPTIONS[role]}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {errors.role && <p class="error">{errors.role}</p>}
+              </fieldset>
+
+              <div class="field" data-error={errors.name ? '' : undefined}>
+                <label for="name">Full name</label>
+                <input id="name" name="name" type="text" maxlength="100" autocomplete="name" required value={values.name} aria-invalid={errors.name ? 'true' : undefined} />
+                {errors.name && <p class="error">{errors.name}</p>}
+              </div>
+
+              <div class="grid gap-6 sm:grid-cols-2">
+                <div class="field" data-error={errors.email ? '' : undefined}>
+                  <label for="email">Email</label>
+                  <input id="email" name="email" type="email" maxlength="254" autocomplete="email" required value={values.email} aria-invalid={errors.email ? 'true' : undefined} />
+                  {errors.email && <p class="error">{errors.email}</p>}
+                </div>
+                <div class="field" data-error={errors.phone ? '' : undefined}>
+                  <label for="phone">Phone number</label>
+                  <input
+                    id="phone"
+                    name="phone"
+                    type="tel"
+                    maxlength="20"
+                    autocomplete="tel"
+                    placeholder="+91 98765 43210"
+                    required
+                    value={values.phone}
+                    aria-invalid={errors.phone ? 'true' : undefined}
+                  />
+                  {errors.phone && <p class="error">{errors.phone}</p>}
+                </div>
+              </div>
+
+              <div class="field" data-error={errors.photo ? '' : undefined}>
+                <label for="photo">Profile photo</label>
+                <p class="hint" id="photo-hint">
+                  A clear, recent photo of your own face. It shows on your public profile.
+                </p>
+                <!-- The real file picker covers this whole box (invisibly), so clicking or dropping anywhere on it works -->
+                <div class="upload" data-upload>
+                  <input
+                    id="photo"
+                    name="photo"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    required
+                    class="upload-input"
+                    aria-describedby="photo-hint"
+                    aria-invalid={errors.photo ? 'true' : undefined}
+                    data-photo-input
+                  />
+                  <span class="photo-preview" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" data-photo-icon>
+                      <circle cx="12" cy="8.5" r="3.75"></circle>
+                      <path d="M4.75 20c1.2-3.6 4-5.5 7.25-5.5s6.05 1.9 7.25 5.5"></path>
+                    </svg>
+                    <img alt="" hidden data-photo-preview />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="upload-title" data-upload-name data-default="Choose a photo">
+                      Choose a photo
+                    </span>
+                    <span class="upload-hint">Click or drag it here · JPG, PNG or WebP, under 3 MB</span>
+                  </span>
+                  <span class="upload-button" aria-hidden="true">
+                    Browse
+                  </span>
+                </div>
+                {errors.photo && <p class="error">{errors.photo}</p>}
+              </div>
+
+              <div class="field" data-error={errors.linkedin ? '' : undefined}>
+                <label for="linkedin">LinkedIn profile</label>
+                <input
+                  id="linkedin"
+                  name="linkedin"
+                  type="url"
+                  inputmode="url"
+                  placeholder="https://www.linkedin.com/in/your-name"
+                  required
+                  value={values.linkedin}
+                  aria-invalid={errors.linkedin ? 'true' : undefined}
+                />
+                {errors.linkedin && <p class="error">{errors.linkedin}</p>}
+              </div>
+
+              <div class="field" data-error={errors.upi ? '' : undefined}>
+                <label for="upi">
+                  UPI ID <span class="optional">Optional</span>
+                </label>
+                <p class="hint" id="upi-hint">
+                  For paying you, if you ever run paid sessions with us.
+                </p>
+                <input id="upi" name="upi" type="text" maxlength="320" placeholder="name@bank" value={values.upi} aria-describedby="upi-hint" aria-invalid={errors.upi ? 'true' : undefined} />
+                {errors.upi && <p class="error">{errors.upi}</p>}
+              </div>
+
+              <div class="step-nav" data-step-nav hidden>
+                <button type="button" class="btn btn-primary" data-next>
+                  Continue
+                </button>
+              </div>
+            </fieldset>
+
+            <!-- Step 2 -->
+            <fieldset class="step" data-step>
+              <legend class="step-title">Experience</legend>
+              <p class="hint -mt-3">Your work history, most recent first.</p>
+
+              <div class="flex flex-col gap-5" data-jobs data-max={MAX_EXPERIENCES}>
+                {values.experiences.map((job, index) => (
+                  <div class="job" data-job data-error={errors[`experience${index}`] ? '' : undefined}>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                      <label class="field">
+                        <span>Company</span>
+                        <input name="company" type="text" maxlength="100" required value={job.company} />
+                      </label>
+                      <label class="field">
+                        <span>Job title</span>
+                        <input name="jobTitle" type="text" maxlength="100" required value={job.jobTitle} />
+                      </label>
+                      <label class="field">
+                        <span>From</span>
+                        <select name="fromYear" required>
+                          <option value="">Start year</option>
+                          {years.map((year) => (
+                            <option value={String(year)} selected={job.fromYear === String(year)}>
+                              {year}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label class="field">
+                        <span>To</span>
+                        <select name="toYear" required>
+                          <option value="">End year</option>
+                          <option value="present" selected={job.toYear === 'present'}>
+                            Present
+                          </option>
+                          {years.map((year) => (
+                            <option value={String(year)} selected={job.toYear === String(year)}>
+                              {year}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <label class="field mt-4">
+                      <span>
+                        What you did <span class="optional">Optional</span>
+                      </span>
+                      <textarea name="details" rows="3" maxlength="1000">{job.details}</textarea>
+                    </label>
+                    {errors[`experience${index}`] && <p class="error mt-2">{errors[`experience${index}`]}</p>}
+                    {index > 0 && (
+                      <button type="button" class="remove-job" data-remove-job>
+                        Remove this job
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <button type="button" class="btn btn-quiet self-start" data-add-job hidden>
+                + Add more experience
+              </button>
+
+              <div class="step-nav" data-step-nav hidden>
+                <button type="button" class="btn btn-quiet" data-back>
+                  Back
+                </button>
+                <button type="button" class="btn btn-primary" data-next>
+                  Continue
+                </button>
+              </div>
+            </fieldset>
+
+            <!-- Step 3 -->
+            <fieldset class="step" data-step>
+              <legend class="step-title">ID and rules</legend>
+
+              <div class="field" data-error={errors.governmentId ? '' : undefined}>
+                <label for="governmentId">Government ID</label>
+                <p class="hint" id="id-hint">
+                  PAN card, passport, driving licence or voter ID. For Aadhaar, upload a masked Aadhaar (only the last 4 digits showing). Only our admins can see this.
+                </p>
+                <div class="upload" data-upload>
+                  <input
+                    id="governmentId"
+                    name="governmentId"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    required
+                    class="upload-input"
+                    aria-describedby="id-hint"
+                    aria-invalid={errors.governmentId ? 'true' : undefined}
+                  />
+                  <span class="upload-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9"></path>
+                      <path d="M4.5 14.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"></path>
+                    </svg>
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="upload-title" data-upload-name data-default="Upload your ID">
+                      Upload your ID
+                    </span>
+                    <span class="upload-hint">Click or drag it here · JPG, PNG, WebP or PDF, under 5 MB</span>
+                  </span>
+                  <span class="upload-button" aria-hidden="true">
+                    Browse
+                  </span>
+                </div>
+                {errors.governmentId && <p class="error">{errors.governmentId}</p>}
+              </div>
+
+              <fieldset class="field" data-error={errors.sebiRegistered ? '' : undefined}>
+                <legend>Are you registered with SEBI (for example as an investment adviser or research analyst)?</legend>
+                <div class="choices">
+                  <label class="choice">
+                    <input type="radio" name="sebiRegistered" value="yes" checked={values.sebiRegistered === 'yes'} required data-sebi-choice />
+                    Yes
+                  </label>
+                  <label class="choice">
+                    <input type="radio" name="sebiRegistered" value="no" checked={values.sebiRegistered === 'no'} data-sebi-choice />
+                    No
+                  </label>
+                </div>
+                {errors.sebiRegistered && <p class="error">{errors.sebiRegistered}</p>}
+              </fieldset>
+
+              <div class="field" data-sebi-number hidden={values.sebiRegistered !== 'yes'} data-error={errors.sebiNumber ? '' : undefined}>
+                <label for="sebiNumber">SEBI registration number</label>
+                <input
+                  id="sebiNumber"
+                  name="sebiNumber"
+                  type="text"
+                  maxlength="40"
+                  required={values.sebiRegistered === 'yes'}
+                  value={values.sebiNumber}
+                  aria-invalid={errors.sebiNumber ? 'true' : undefined}
+                />
+                {errors.sebiNumber && <p class="error">{errors.sebiNumber}</p>}
+              </div>
+
+              <div class="field" data-error={errors.sells ? '' : undefined}>
+                <label for="sells">
+                  What do you sell? Add links <span class="optional">Optional</span>
+                </label>
+                <p class="hint" id="sells-hint">
+                  Any paid courses, advice, tips, groups or products, with links. Leave empty if none.
+                </p>
+                <textarea id="sells" name="sells" rows="3" maxlength="1000" aria-describedby="sells-hint" aria-invalid={errors.sells ? 'true' : undefined}>{values.sells}</textarea>
+                {errors.sells && <p class="error">{errors.sells}</p>}
+              </div>
+
+              <div class="rules" data-error={errors.agree ? '' : undefined}>
+                <p class="font-medium">Rules, based on SEBI guidelines</p>
+                <p class="mt-2 text-small text-ink-soft">Everything on MarketsVerse is for education only. I agree that:</p>
+                <ul class="mt-3 flex list-disc flex-col gap-2 pl-5 text-small text-ink-soft">
+                  <li>I won't tell anyone to buy, sell or hold a particular share, fund, crypto or other investment, and I won't share tips or trading calls.</li>
+                  <li>I won't promise or hint at any returns.</li>
+                  <li>I won't use live share prices. Any market examples will use data that is at least three months old.</li>
+                  <li>I won't sell or promote my own paid products, services or groups in my sessions, courses, posts or articles.</li>
+                  <li>The details and documents in this application are true and belong to me.</li>
+                  <li>MarketsVerse can remove my content or my role if I break these rules.</li>
+                </ul>
+                <label class="choice mt-5">
+                  <input type="checkbox" name="agree" value="yes" required />
+                  I agree
+                </label>
+                {errors.agree && <p class="error">{errors.agree}</p>}
+              </div>
+
+              <div class="step-nav">
+                <button type="button" class="btn btn-quiet" data-back hidden>
+                  Back
+                </button>
+                <button type="submit" class="btn btn-primary">
+                  Send application
+                </button>
+              </div>
+            </fieldset>
+
+            <!-- Copied each time "Add more experience" is pressed -->
+            <template data-job-template>
+              <div class="job" data-job>
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <label class="field">
+                    <span>Company</span>
+                    <input name="company" type="text" maxlength="100" required />
+                  </label>
+                  <label class="field">
+                    <span>Job title</span>
+                    <input name="jobTitle" type="text" maxlength="100" required />
+                  </label>
+                  <label class="field">
+                    <span>From</span>
+                    <select name="fromYear" required>
+                      <option value="">Start year</option>
+                      {years.map((year) => (
+                        <option value={String(year)}>{year}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>To</span>
+                    <select name="toYear" required>
+                      <option value="">End year</option>
+                      <option value="present">Present</option>
+                      {years.map((year) => (
+                        <option value={String(year)}>{year}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <label class="field mt-4">
+                  <span>
+                    What you did <span class="optional">Optional</span>
+                  </span>
+                  <textarea name="details" rows="3" maxlength="1000"></textarea>
+                </label>
+                <button type="button" class="remove-job" data-remove-job>
+                  Remove this job
+                </button>
+              </div>
+            </template>
+          </form>
+        )
+      }
+    </div>
+  </section>
+</Base>
+
+<style>
+  /* Phones and tablets: intro and picture on top, form card below */
+  .apply-layout {
+    display: grid;
+    gap: 2.5rem;
+    padding: 2.5rem 1rem 6rem;
+  }
+  @media (min-width: 40rem) {
+    .apply-layout {
+      padding-inline: 2rem;
+    }
+  }
+
+  .illustration {
+    width: 100%;
+    max-width: 30rem;
+    height: auto;
+    margin-top: 1.5rem;
+  }
+
+  .panel {
+    padding: 1.5rem;
+    border: 1px solid var(--color-line);
+    border-radius: 1.75rem;
+    background: var(--color-paper-raised);
+  }
+  @media (min-width: 40rem) {
+    .panel {
+      padding: 2.5rem;
+    }
+  }
+
+  /* Desktop: 60% intro on the left, 40% form panel on the right.
+     Together they fill the screen under the header (5rem tall). The form panel scrolls on its own;
+     once it reaches the end, the browser carries on scrolling the page down to the footer. */
+  @media (min-width: 64rem) {
+    .apply-layout {
+      grid-template-columns: 3fr 2fr;
+      gap: 0;
+      height: calc(100svh - 5rem);
+      min-height: 32rem;
+      padding: 0;
+    }
+
+    .apply-intro {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 2.5rem 2.5rem 1.5rem;
+    }
+
+    /* Takes whatever height is left under the text, so the whole picture is always visible */
+    .illustration {
+      flex: 1 1 0;
+      min-height: 0;
+      width: 100%;
+      max-width: none;
+      object-fit: contain;
+    }
+
+    .apply-form-side {
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    /* The form panel is narrow, so role choices stack instead of squeezing side by side */
+    .apply-form-side .role-cards {
+      grid-template-columns: 1fr;
+    }
+
+    .apply-form-side {
+      padding: 2.5rem 2.5rem 6rem;
+      border-left: 1px solid var(--color-line);
+      background: var(--color-paper-raised);
+    }
+
+    /* The side itself is the card now, so the cards inside lose their own frame */
+    .apply-form-side .panel {
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      background: none;
+    }
+  }
+
+  /* Step progress: 1 About you · 2 Experience · 3 ID and rules */
+  .stepper {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin-bottom: 2rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--color-line);
+    font-size: var(--text-small);
+    color: var(--color-ink-faint);
+  }
+  .stepper[hidden] {
+    display: none;
+  }
+  .stepper li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .stepper-number {
+    display: inline-grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    font-size: var(--text-caption);
+    font-weight: 600;
+  }
+  .stepper li[aria-current='step'] {
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+  .stepper li[aria-current='step'] .stepper-number,
+  .stepper li[data-done] .stepper-number {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-paper-raised);
+  }
+
+  .step {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .step + .step {
+    margin-top: 3rem;
+  }
+  /* With JavaScript only one step shows at a time */
+  .step[hidden] {
+    display: none;
+  }
+  .step-title {
+    margin-bottom: 1.5rem;
+    font-size: var(--text-heading);
+    font-weight: 450;
+  }
+
+  .step-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding-top: 0.5rem;
+  }
+  .step-nav[hidden],
+  .step-nav [hidden] {
+    display: none;
+  }
+
+  .error-summary {
+    margin-bottom: 1.5rem;
+    padding: 0.875rem 1rem;
+    border-radius: 0.75rem;
+    background: oklch(0.95 0.03 25);
+    color: oklch(0.45 0.14 25);
+    font-size: var(--text-small);
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .field[hidden] {
+    display: none;
+  }
+  .field > label,
+  .field > span,
+  .field > legend {
+    font-weight: 500;
+  }
+  .field > legend {
+    margin-bottom: 0.4rem;
+  }
+
+  .hint {
+    margin-top: -0.2rem;
+    font-size: var(--text-small);
+    color: var(--color-ink-faint);
+  }
+
+  .optional {
+    margin-left: 0.25rem;
+    font-size: var(--text-caption);
+    font-weight: 400;
+    color: var(--color-ink-faint);
+  }
+
+  .field input[type='text'],
+  .field input[type='email'],
+  .field input[type='tel'],
+  .field input[type='url'],
+  .field select,
+  .field textarea {
+    width: 100%;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.875rem;
+    background: white;
+    color: var(--color-ink);
+    font-weight: 400;
+  }
+  .field textarea {
+    resize: vertical;
+  }
+  .field input:focus,
+  .field select:focus,
+  .field textarea:focus {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 0;
+    border-color: transparent;
+  }
+  .field [aria-invalid='true'] {
+    border-color: oklch(0.55 0.16 25);
+  }
+  /* Upload box: a dashed area with an icon, a title and a Browse button */
+  .upload {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.125rem;
+    border: 1.5px dashed var(--color-line);
+    border-radius: 1rem;
+    background: white;
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+  .upload:hover,
+  .upload.is-dragging {
+    border-color: var(--color-accent);
+    background: color-mix(in oklch, var(--color-accent-wash) 35%, white);
+  }
+  .upload:focus-within {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  .upload.has-file {
+    border-style: solid;
+    border-color: var(--color-accent);
+  }
+  .upload:has([aria-invalid='true']) {
+    border-color: oklch(0.55 0.16 25);
+  }
+
+  /* The real file picker, stretched invisibly over the whole box */
+  .upload-input {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .upload-icon,
+  .photo-preview {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-accent-wash);
+    color: var(--color-accent-strong);
+  }
+  .photo-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .upload-title {
+    display: block;
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .upload-hint {
+    display: block;
+    font-size: var(--text-caption);
+    color: var(--color-ink-faint);
+  }
+
+  .upload-button {
+    flex: none;
+    padding: 0.45rem 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    font-size: var(--text-small);
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .upload:hover .upload-button {
+    border-color: var(--color-accent);
+    color: var(--color-accent-strong);
+  }
+  @media (max-width: 30rem) {
+    .upload-button {
+      display: none;
+    }
+  }
+
+  .role-cards {
+    display: grid;
+    gap: 0.75rem;
+  }
+  @media (min-width: 40rem) {
+    .role-cards {
+      grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    }
+  }
+  .role-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
+    background: white;
+    cursor: pointer;
+  }
+  .role-card:has(input:checked) {
+    border-color: var(--color-accent);
+    background: var(--color-accent-wash);
+  }
+  .role-card input {
+    margin-top: 0.3rem;
+    accent-color: var(--color-accent);
+  }
+
+  .job {
+    position: relative;
+    padding: 1.25rem;
+    border: 1px solid var(--color-line);
+    border-radius: 1.25rem;
+    background: var(--color-paper);
+  }
+  .remove-job {
+    margin-top: 0.75rem;
+    font-size: var(--text-small);
+    font-weight: 500;
+    color: oklch(0.5 0.15 25);
+    cursor: pointer;
+  }
+  .remove-job:hover {
+    text-decoration: underline;
+  }
+
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .choices .choice {
+    padding: 0 1.1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: white;
+  }
+  .choices .choice:has(input:checked) {
+    border-color: var(--color-accent);
+    background: var(--color-accent-wash);
+  }
+  .choice input {
+    width: 1.1rem;
+    height: 1.1rem;
+    accent-color: var(--color-accent);
+  }
+
+  .rules {
+    padding: 1.5rem;
+    border-radius: 1.25rem;
+    background: var(--color-paper-sunk);
+  }
+
+  .error {
+    font-size: var(--text-small);
+    color: oklch(0.5 0.15 25);
+  }
+</style>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('[data-apply-form]');
+
+  if (form) {
+    const steps = [...form.querySelectorAll<HTMLFieldSetElement>('[data-step]')];
+    const stepper = form.querySelector<HTMLElement>('[data-stepper]')!;
+    const stepperItems = [...form.querySelectorAll<HTMLElement>('[data-stepper-item]')];
+    let currentStep = 0;
+
+    // Without JavaScript every step shows on one page; with it, one step at a time
+    stepper.hidden = false;
+    form.querySelectorAll<HTMLElement>('[data-step-nav], [data-back], [data-add-job]').forEach((element) => {
+      element.hidden = false;
+    });
+
+    function showStep(index: number) {
+      currentStep = index;
+      steps.forEach((step, stepIndex) => {
+        step.hidden = stepIndex !== index;
+      });
+      stepperItems.forEach((item, itemIndex) => {
+        if (itemIndex === index) {
+          item.setAttribute('aria-current', 'step');
+        } else {
+          item.removeAttribute('aria-current');
+        }
+        item.toggleAttribute('data-done', itemIndex < index);
+      });
+    }
+
+    // Checks every field in a step and points at the first one that needs fixing
+    function stepIsValid(index: number): boolean {
+      const fields = steps[index].querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea');
+      for (const field of fields) {
+        if (!field.checkValidity()) {
+          showStep(index);
+          field.reportValidity();
+          return false;
+        }
+      }
+      return true;
+    }
+
+    // On desktop the form panel scrolls by itself; on phones the whole page does
+    const formSide = form.closest<HTMLElement>('.apply-form-side')!;
+    function panelScrollsByItself(): boolean {
+      return getComputedStyle(formSide).overflowY === 'auto';
+    }
+
+    // Show the top of the new step
+    function scrollToForm() {
+      if (panelScrollsByItself()) {
+        formSide.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        form!.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    // Scrolling over the picture on the left moves the form, so the header stays put.
+    // When the form has reached its end, the page scrolls as normal.
+    const intro = document.querySelector<HTMLElement>('.apply-intro')!;
+    intro.addEventListener(
+      'wheel',
+      (event) => {
+        if (!panelScrollsByItself()) {
+          return;
+        }
+        const atTop = formSide.scrollTop <= 0;
+        const atBottom = formSide.scrollTop + formSide.clientHeight >= formSide.scrollHeight - 1;
+        const scrollingDown = event.deltaY > 0;
+        if ((scrollingDown && !atBottom) || (!scrollingDown && !atTop)) {
+          event.preventDefault();
+          formSide.scrollBy({ top: event.deltaY });
+        }
+      },
+      { passive: false },
+    );
+
+    form.querySelectorAll('[data-next]').forEach((button) => {
+      button.addEventListener('click', () => {
+        if (stepIsValid(currentStep)) {
+          showStep(currentStep + 1);
+          scrollToForm();
+        }
+      });
+    });
+
+    form.querySelectorAll('[data-back]').forEach((button) => {
+      button.addEventListener('click', () => {
+        showStep(currentStep - 1);
+        scrollToForm();
+      });
+    });
+
+    form.addEventListener('submit', (event) => {
+      for (let index = 0; index < steps.length; index++) {
+        if (!stepIsValid(index)) {
+          event.preventDefault();
+          return;
+        }
+      }
+    });
+
+    // After a failed send, open the first step with something to fix
+    let startStep = 0;
+    const firstError = form.querySelector('[data-error]');
+    if (firstError) {
+      const stepWithError = firstError.closest<HTMLFieldSetElement>('[data-step]');
+      if (stepWithError) {
+        startStep = steps.indexOf(stepWithError);
+      }
+    }
+    showStep(startStep);
+
+    // Upload boxes: show the chosen file's name, and highlight the box while a file is dragged over it
+    form.querySelectorAll<HTMLElement>('[data-upload]').forEach((box) => {
+      const input = box.querySelector<HTMLInputElement>('input[type="file"]')!;
+      const name = box.querySelector<HTMLElement>('[data-upload-name]')!;
+
+      input.addEventListener('change', () => {
+        const file = input.files?.[0];
+        if (file) {
+          name.textContent = file.name;
+          box.classList.add('has-file');
+        } else {
+          name.textContent = name.dataset.default ?? '';
+          box.classList.remove('has-file');
+        }
+      });
+
+      input.addEventListener('dragenter', () => box.classList.add('is-dragging'));
+      input.addEventListener('dragleave', () => box.classList.remove('is-dragging'));
+      input.addEventListener('drop', () => box.classList.remove('is-dragging'));
+    });
+
+    // Profile photo preview in the circle
+    const photoInput = form.querySelector<HTMLInputElement>('[data-photo-input]')!;
+    const photoPreview = form.querySelector<HTMLImageElement>('[data-photo-preview]')!;
+    const photoIcon = form.querySelector<SVGElement>('[data-photo-icon]')!;
+    photoInput.addEventListener('change', () => {
+      const file = photoInput.files?.[0];
+      if (file) {
+        photoPreview.src = URL.createObjectURL(file);
+        photoPreview.hidden = false;
+        photoIcon.style.display = 'none';
+      } else {
+        photoPreview.hidden = true;
+        photoIcon.style.display = '';
+      }
+    });
+
+    // At least one role must be ticked. Checkboxes can't require "one of these" by themselves, so this does it.
+    const roleChoices = [...form.querySelectorAll<HTMLInputElement>('[data-role-choices] input')];
+    function checkRoles() {
+      const anyTicked = roleChoices.some((choice) => choice.checked);
+      let message = '';
+      if (!anyTicked) {
+        message = 'Choose at least one role.';
+      }
+      roleChoices[0]?.setCustomValidity(message);
+    }
+    roleChoices.forEach((choice) => choice.addEventListener('change', checkRoles));
+    checkRoles();
+
+    // SEBI number is only asked for, and required, when they pick "Yes"
+    const sebiNumberField = form.querySelector<HTMLElement>('[data-sebi-number]')!;
+    const sebiNumberInput = sebiNumberField.querySelector('input')!;
+    form.querySelectorAll<HTMLInputElement>('[data-sebi-choice]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        const isRegistered = radio.value === 'yes';
+        sebiNumberField.hidden = !isRegistered;
+        sebiNumberInput.required = isRegistered;
+      });
+    });
+
+    // Adding and removing jobs
+    const jobs = form.querySelector<HTMLElement>('[data-jobs]')!;
+    const jobTemplate = form.querySelector<HTMLTemplateElement>('[data-job-template]')!;
+    const addJobButton = form.querySelector<HTMLButtonElement>('[data-add-job]')!;
+    const maxJobs = Number(jobs.dataset.max);
+
+    function updateAddButton() {
+      addJobButton.disabled = jobs.querySelectorAll('[data-job]').length >= maxJobs;
+    }
+
+    addJobButton.addEventListener('click', () => {
+      const newJob = jobTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      jobs.append(newJob);
+      newJob.querySelector('input')!.focus();
+      updateAddButton();
+    });
+
+    jobs.addEventListener('click', (event) => {
+      const removeButton = (event.target as Element).closest('[data-remove-job]');
+      if (removeButton) {
+        removeButton.closest('[data-job]')!.remove();
+        updateAddButton();
+      }
+    });
+
+    updateAddButton();
+  }
+</script>

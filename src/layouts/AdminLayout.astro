@@ -4,7 +4,6 @@ import { Image } from 'astro:assets';
 import logoMark from '@/assets/brand/logo-mark.png';
 import Wordmark from '@/components/Wordmark.astro';
 import { countPendingByRole } from '@/lib/requests';
-import type { Role } from '@/lib/roles';
 
 interface Props {
   title: string;
@@ -14,34 +13,31 @@ interface Props {
 
 const { title, section: currentSection } = Astro.props;
 
-type Icon = 'overview' | 'people' | 'webinars' | 'newsletter' | 'courses' | 'learn';
+type Icon = 'overview' | 'applications' | 'people' | 'webinars' | 'newsletter' | 'courses' | 'learn';
 
 interface Section {
   label: string;
   href: string;
   icon: Icon;
-  // Pending applications for this role show as a number next to the section
-  requestsFor?: Role;
 }
 
 const sections: Section[] = [
   { label: 'Overview', href: '/admin', icon: 'overview' },
+  { label: 'Applications', href: '/admin/applications', icon: 'applications' },
   { label: 'People and roles', href: '/admin/people', icon: 'people' },
-  { label: 'Webinars', href: '/admin/webinars', icon: 'webinars', requestsFor: 'host' },
+  { label: 'Webinars', href: '/admin/webinars', icon: 'webinars' },
   { label: 'Newsletter', href: '/admin/newsletter', icon: 'newsletter' },
   { label: 'Courses', href: '/admin/courses', icon: 'courses' },
   { label: 'Learn', href: '/admin/learn', icon: 'learn' },
 ];
 
 const pending = await countPendingByRole();
-const totalPending = pending.admin + pending.host + pending.writer;
+const totalPending = pending.educator + pending.writer + pending.mentor;
 
+// Waiting applications show as a number next to Applications
 function badgeFor(section: Section): number {
-  if (section.href === '/admin') {
+  if (section.href === '/admin/applications') {
     return totalPending;
-  }
-  if (section.requestsFor) {
-    return pending[section.requestsFor];
   }
   return 0;
 }
@@ -67,14 +63,6 @@ function isCurrent(href: string): boolean {
     <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="theme-color" content="#f4efe4" />
-    <script is:inline>
-      // Apply the saved collapsed/expanded sidebar before the page paints, so it doesn't jump
-      try {
-        if (localStorage.getItem('admin-sidebar') === 'collapsed') {
-          document.documentElement.dataset.sidebar = 'collapsed';
-        }
-      } catch {}
-    </script>
   </head>
   <body>
     <a
@@ -85,15 +73,10 @@ function isCurrent(href: string): boolean {
 
     <aside id="admin-sidebar" class="sidebar" aria-label="Admin sections">
       <div class="flex h-18 items-center gap-2 px-4">
-        <a href="/" class="sidebar-brand flex min-w-0 items-center gap-2 rounded-md no-underline" aria-label="MarketsVerse home">
+        <a href="/" class="flex min-w-0 items-center gap-2 rounded-md no-underline" aria-label="MarketsVerse home">
           <Image src={logoMark} alt="" height={28} class="h-7 w-auto flex-none" loading="eager" />
-          <Wordmark class="sidebar-label text-[1.4rem]" />
+          <Wordmark class="text-[1.4rem]" />
         </a>
-        <button type="button" class="icon-btn drawer-only ml-auto" data-drawer-close aria-label="Close menu">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
-            <path d="M6 6l12 12M18 6 6 18"></path>
-          </svg>
-        </button>
       </div>
 
       <nav class="flex-1 overflow-y-auto px-3 pt-2">
@@ -111,6 +94,12 @@ function isCurrent(href: string): boolean {
                           <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
                           <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
                           <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+                        </>
+                      )}
+                      {section.icon === 'applications' && (
+                        <>
+                          <rect x="5" y="4" width="14" height="17" rx="2.5" />
+                          <path d="M9 4.5V3.5h6v1M9 10h6M9 14h6M9 18h3" />
                         </>
                       )}
                       {section.icon === 'people' && (
@@ -145,7 +134,7 @@ function isCurrent(href: string): boolean {
                         </>
                       )}
                     </svg>
-                    <span class="sidebar-label flex-1 truncate">{section.label}</span>
+                    <span class="flex-1 truncate">{section.label}</span>
                     {count > 0 && (
                       <span class="badge" aria-label={`${count} pending`}>
                         {count}
@@ -164,15 +153,8 @@ function isCurrent(href: string): boolean {
           <svg class="flex-none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 12H5m6-6-6 6 6 6"></path>
           </svg>
-          <span class="sidebar-label">Back to site</span>
+          <span>Back to site</span>
         </a>
-        <button type="button" class="side-link desktop-only" data-sidebar-collapse aria-controls="admin-sidebar" aria-expanded="true" title="Collapse sidebar">
-          <svg class="collapse-icon flex-none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect>
-            <path d="M9.5 4.5v15M15.5 10l-2 2 2 2"></path>
-          </svg>
-          <span class="sidebar-label">Collapse</span>
-        </button>
       </div>
     </aside>
 
@@ -202,7 +184,6 @@ function isCurrent(href: string): boolean {
 <style>
   :root {
     --sidebar-open: 16.5rem;
-    --sidebar-closed: 4.75rem;
   }
 
   .sidebar {
@@ -271,42 +252,10 @@ function isCurrent(href: string): boolean {
     background: var(--color-paper-sunk);
   }
 
-  /* Desktop: the sidebar always shows, and can shrink down to just icons */
+  /* Desktop: the sidebar always shows at full width */
   @media (min-width: 64rem) {
     .admin-content {
       margin-left: var(--sidebar-open);
-    }
-
-    :global(html[data-sidebar='collapsed']) .sidebar {
-      width: var(--sidebar-closed);
-    }
-    :global(html[data-sidebar='collapsed']) .admin-content {
-      margin-left: var(--sidebar-closed);
-    }
-    :global(html[data-sidebar='collapsed']) .sidebar-label {
-      display: none;
-    }
-    :global(html[data-sidebar='collapsed']) .sidebar-brand {
-      margin-inline: auto;
-    }
-    :global(html[data-sidebar='collapsed']) .side-link {
-      position: relative;
-      justify-content: center;
-      padding-inline: 0;
-    }
-    /* With no room for the number, pending items show as a small dot on the icon */
-    :global(html[data-sidebar='collapsed']) .side-link .badge {
-      position: absolute;
-      top: 0.4rem;
-      right: 0.85rem;
-      min-width: 0;
-      width: 0.6rem;
-      height: 0.6rem;
-      padding: 0;
-      font-size: 0;
-    }
-    :global(html[data-sidebar='collapsed']) .collapse-icon {
-      transform: scaleX(-1);
     }
   }
 
@@ -346,14 +295,6 @@ function isCurrent(href: string): boolean {
     }
   }
 
-  @media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
-    .sidebar,
-    .admin-content {
-      transition-property: width, margin-left;
-      transition-duration: 220ms;
-      transition-timing-function: var(--ease-out);
-    }
-  }
   @media (prefers-reduced-motion: reduce) {
     .sidebar,
     .backdrop {
@@ -366,7 +307,6 @@ function isCurrent(href: string): boolean {
   const html = document.documentElement;
   const openButton = document.querySelector<HTMLButtonElement>('[data-drawer-open]');
   const closeButtons = document.querySelectorAll<HTMLElement>('[data-drawer-close]');
-  const collapseButton = document.querySelector<HTMLButtonElement>('[data-sidebar-collapse]');
 
   // Drawer on phones
   function setDrawerOpen(open: boolean) {
@@ -394,26 +334,4 @@ function isCurrent(href: string): boolean {
       setDrawerOpen(false);
     }
   });
-
-  // Collapse to icons on desktop, remembered for next time
-  function showCollapsedState() {
-    const collapsed = html.dataset.sidebar === 'collapsed';
-    collapseButton?.setAttribute('aria-expanded', String(!collapsed));
-    collapseButton?.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
-  }
-
-  collapseButton?.addEventListener('click', () => {
-    const collapsed = html.dataset.sidebar === 'collapsed';
-    if (collapsed) {
-      delete html.dataset.sidebar;
-    } else {
-      html.dataset.sidebar = 'collapsed';
-    }
-    try {
-      localStorage.setItem('admin-sidebar', collapsed ? 'expanded' : 'collapsed');
-    } catch {}
-    showCollapsedState();
-  });
-
-  showCollapsedState();
 </script>

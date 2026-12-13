@@ -1,21 +1,39 @@
 import type { RowDataPacket } from 'mysql2';
 import { db } from './db';
 
-export const ROLES = ['admin', 'host', 'writer'] as const;
+// educator: hosts webinars and publishes courses (one role for both)
+// writer: writes pages for the site
+// mentor: posts in MarketMate
+export const ROLES = ['admin', 'educator', 'writer', 'mentor'] as const;
 export type Role = (typeof ROLES)[number];
+
+// Roles people can apply for themselves. Admin and writer are only given by an admin.
+export const APPLY_ROLES = ['educator', 'mentor'] as const satisfies readonly Role[];
+export type ApplyRole = (typeof APPLY_ROLES)[number];
+
+export function isApplyRole(value: unknown): value is ApplyRole {
+  return APPLY_ROLES.includes(value as ApplyRole);
+}
 
 // How each role is named to members
 export const ROLE_NAMES: Record<Role, string> = {
   admin: 'Admin',
-  host: 'Webinar mentor',
+  educator: 'Educator',
   writer: 'Writer',
+  mentor: 'Mentor',
+};
+
+// One line on what each role does, shown on the application form
+export const ROLE_DESCRIPTIONS: Record<ApplyRole, string> = {
+  educator: 'Host live webinars and publish courses',
+  mentor: 'Guide members and post in MarketMate',
 };
 
 export function isRole(value: unknown): value is Role {
   return ROLES.includes(value as Role);
 }
 
-// All roles a user has, e.g. ['admin', 'host']. A member has none.
+// All roles a user has, e.g. ['admin', 'educator']. A member has none.
 export async function getUserRoles(userId: string): Promise<Role[]> {
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT roles.name
