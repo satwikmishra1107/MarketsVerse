@@ -3,10 +3,7 @@ import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import Motif from './PosterMotif.astro';
 
-/**
- * The floating cards around the webinars headline. They show the kinds of talks we host, not specific webinars.
- * To use a picture instead of the drawn poster, import it and set `image` on the card.
- */
+// Floating cards around the headline. Set `image` on a card to show a picture instead of the drawn poster.
 type MotifKind = 'coin' | 'candles' | 'bars' | 'line' | 'pie' | 'rupee' | 'spark' | 'bell';
 
 interface Card {
@@ -127,7 +124,6 @@ const fontClass = { display: 'font-display font-semibold', brand: 'font-brand fo
     rotate: var(--tilt);
   }
 
-  /* A dark frame around each poster, like a print on a board */
   .card-frame {
     padding: 6px;
     border-radius: 18px;
@@ -198,7 +194,7 @@ const fontClass = { display: 'font-display font-semibold', brand: 'font-brand fo
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finePointer = window.matchMedia('(pointer: fine)').matches;
 
-  // Cards lean away from the mouse, the nearer ones more, so the hero feels deep. Mouse only.
+  // Cards move slightly with the mouse (desktop only)
   if (hero && !reduceMotion && finePointer) {
     const cards = [...hero.querySelectorAll<HTMLElement>('.card-frame')].map((el) => {
       const depth = Number(el.closest<HTMLElement>('[data-depth]')!.dataset.depth);

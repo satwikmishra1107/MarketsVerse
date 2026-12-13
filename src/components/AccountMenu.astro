@@ -1,10 +1,5 @@
 ---
-// Profile icon with a small dropdown. Signed out: "Sign in". Signed in: profile + log out.
-// `user` stays null until Google sign-in is wired up.
-interface Props {
-  user?: { name: string; email: string } | null;
-}
-const { user = null } = Astro.props;
+// Pages are pre-built, so the script below fills in who's signed in.
 ---
 
 <div class="account relative">
@@ -14,32 +9,27 @@ const { user = null } = Astro.props;
     aria-haspopup="menu"
     aria-expanded="false"
     aria-controls="account-menu"
-    aria-label={user ? `Account: ${user.name}` : 'Account'}
+    aria-label="Account"
   >
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <img class="account-photo hidden size-full rounded-full object-cover" alt="" referrerpolicy="no-referrer" />
+    <svg class="account-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="8.5" r="3.75"></circle>
       <path d="M4.75 20c1.2-3.6 4-5.5 7.25-5.5s6.05 1.9 7.25 5.5"></path>
     </svg>
   </button>
 
   <div id="account-menu" class="account-menu absolute top-full right-0 z-40 mt-2 w-64 rounded-2xl border border-line bg-paper-raised p-2" role="menu" hidden>
-    {
-      user ? (
-        <>
-          <div class="px-3 pt-2 pb-3">
-            <p class="font-semibold text-ink">{user.name}</p>
-            <p class="truncate text-small text-ink-faint">{user.email}</p>
-          </div>
-          <a href="/profile" role="menuitem" class="account-item">View profile</a>
-          <button type="button" role="menuitem" class="account-item w-full text-start" data-action="logout">Log out</button>
-        </>
-      ) : (
-        <>
-          <p class="px-3 pt-2 pb-3 text-small text-ink-soft">Sign in to save courses and get the newsletter in your inbox.</p>
-          <a href="/signin" role="menuitem" class="account-item account-item-primary">Sign in with Google</a>
-        </>
-      )
-    }
+    <div data-signed-in hidden>
+      <div class="px-3 pt-2 pb-3">
+        <p class="font-semibold text-ink" data-user-name></p>
+        <p class="truncate text-small text-ink-faint" data-user-email></p>
+      </div>
+      <button type="button" role="menuitem" class="account-item w-full text-start" data-action="logout">Log out</button>
+    </div>
+    <div data-signed-out>
+      <p class="px-3 pt-2 pb-3 text-small text-ink-soft">Sign in to save your seat in webinars and get the newsletter in your inbox.</p>
+      <a href="/signin" role="menuitem" class="account-item account-item-primary">Sign in with Google</a>
+    </div>
   </div>
 </div>
 
@@ -88,11 +78,13 @@ const { user = null } = Astro.props;
 </style>
 
 <script>
+  import { authClient } from '@/lib/auth-client';
+
   const toggle = document.querySelector<HTMLButtonElement>('.account-toggle');
   const menu = document.getElementById('account-menu');
 
   if (toggle && menu) {
-    const items = () => [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    const items = () => [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter((el) => !el.closest('[hidden]'));
 
     const setOpen = (open: boolean, focusFirst = false) => {
       toggle.setAttribute('aria-expanded', String(open));
@@ -130,6 +122,28 @@ const { user = null } = Astro.props;
     });
     document.addEventListener('click', (event) => {
       if (!menu.hidden && !(event.target as Element).closest('.account')) setOpen(false);
+    });
+
+    // Show the signed-in view if there's a session
+    authClient.getSession().then(({ data }) => {
+      const user = data?.user;
+      if (!user) return;
+      menu.querySelector<HTMLElement>('[data-signed-out]')!.hidden = true;
+      menu.querySelector<HTMLElement>('[data-signed-in]')!.hidden = false;
+      menu.querySelector('[data-user-name]')!.textContent = user.name;
+      menu.querySelector('[data-user-email]')!.textContent = user.email;
+      toggle.setAttribute('aria-label', `Account: ${user.name}`);
+      if (user.image) {
+        const photo = toggle.querySelector<HTMLImageElement>('.account-photo')!;
+        photo.src = user.image;
+        photo.classList.remove('hidden');
+        toggle.querySelector('.account-icon')!.classList.add('hidden');
+      }
+    });
+
+    menu.querySelector('[data-action="logout"]')?.addEventListener('click', async () => {
+      await authClient.signOut();
+      location.reload();
     });
   }
 </script>

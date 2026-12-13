@@ -1,6 +1,6 @@
-// Sample webinars. These move to the database once the backend is in place.
+// Sample webinars until they come from the database
 import type { ImageMetadata } from 'astro';
-// Sample host photos (free-licence stock photos). The cutouts are framed from the background-removed PNGs in src/assets/hosts/faces.
+// Sample host photos (free stock photos)
 import photoElena from '@/assets/hosts/avatar/host5.jpg';
 import cutoutElena from '@/assets/hosts/banner/host5.png';
 import photoLukas from '@/assets/hosts/avatar/host1.jpg';
@@ -21,9 +21,8 @@ export interface Host {
   role: string;
   /** Without a photo the host shows as their initials */
   photo?: ImageMetadata;
-  /** Same photo with the background removed (done by hand at approval); used in the webinar banner */
+  /** Background-removed photo for the webinar banner */
   cutout?: ImageMetadata;
-  /** A few lines the host writes about themselves */
   bio?: string;
 }
 
@@ -31,17 +30,16 @@ export interface Webinar {
   slug: string;
   title: string;
   summary: string;
-  /** Start time with its IST offset, e.g. 2026-12-18T19:00:00+05:30 */
+  /** e.g. 2026-12-18T19:00:00+05:30 */
   startsAt: string;
   durationMins: number;
   topic: string;
   host: Host;
   learn: string[];
-  /** Longer write-up by the host, one string per paragraph. Falls back to the summary. */
+  /** One string per paragraph; falls back to the summary */
   about?: string[];
-  /** People who saved a seat */
   enrolled: number;
-  /** Shown to registered people only, once that exists */
+  /** Only shown to people who registered */
   meetUrl?: string;
 }
 

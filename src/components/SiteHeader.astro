@@ -1,6 +1,6 @@
 ---
-import { nav } from '@/data/site';
 import { Image } from 'astro:assets';
+import { nav } from '@/data/site';
 import logoMark from '@/assets/brand/logo-mark.png';
 import Wordmark from './Wordmark.astro';
 import AccountMenu from './AccountMenu.astro';
@@ -17,28 +17,28 @@ const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
     </a>
 
     <div class="ml-auto flex items-center gap-3 lg:gap-5">
-    <nav aria-label="Main" class="hidden lg:block">
-      <ul class="flex items-center gap-1">
-        {
-          nav.map((item) => (
-            <li>
-              <a
-                href={item.href}
-                aria-current={isActive(item.href) ? 'page' : undefined}
-                class="nav-link relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[1.0625rem] font-medium text-ink-soft no-underline transition-colors duration-150 hover:bg-paper-sunk hover:text-ink aria-[current=page]:text-ink"
-              >
-                {item.label}
-                {'soon' in item && item.soon && (
-                  <span class="soon-tag pointer-events-none absolute -top-2.5 right-0 rounded-full bg-accent-wash px-1.5 py-px text-[0.6875rem] font-semibold tracking-[0.04em] text-accent-strong uppercase">
-                    Soon
-                  </span>
-                )}
-              </a>
-            </li>
-          ))
-        }
-      </ul>
-    </nav>
+      <nav aria-label="Main" class="hidden lg:block">
+        <ul class="flex items-center gap-1">
+          {
+            nav.map((item) => (
+              <li>
+                <a
+                  href={item.href}
+                  aria-current={isActive(item.href) ? 'page' : undefined}
+                  class="nav-link relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[1.0625rem] font-medium text-ink-soft no-underline transition-colors duration-150 hover:bg-paper-sunk hover:text-ink aria-[current=page]:text-ink"
+                >
+                  {item.label}
+                  {'soon' in item && item.soon && (
+                    <span class="soon-tag pointer-events-none absolute -top-2.5 right-0 rounded-full bg-accent-wash px-1.5 py-px text-[0.6875rem] font-semibold tracking-[0.04em] text-accent-strong uppercase">
+                      Soon
+                    </span>
+                  )}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
 
       <AccountMenu />
       <button
@@ -83,7 +83,7 @@ const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
 </header>
 
 <style>
-  /* MarketMate's "Soon" tag only shows on hover/focus, so the bar stays quiet */
+  /* The "Soon" tag only shows on hover */
   .soon-tag {
     opacity: 0;
     transform: translateY(3px);
@@ -122,7 +122,7 @@ const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
       transition: transform 200ms var(--ease-out);
     }
   }
-  /* Rotate each bar around its own centre so the two meet as an × */
+  /* The two bars turn into an × when the menu is open */
   .menu-toggle path {
     transform-box: fill-box;
     transform-origin: center;

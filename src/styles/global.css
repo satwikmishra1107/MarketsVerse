@@ -3,10 +3,7 @@
 @import '@fontsource-variable/geist';
 @import '@fontsource/mrs-saint-delafield/400.css';
 
-/*
-  Color primitives (OKLCH). Components never use these directly;
-  they use the semantic tokens in @theme below.
-*/
+/* Raw colours; components use the named tokens in @theme below */
 :root {
   --oat-50: oklch(0.985 0.008 92);
   --oat-100: oklch(0.966 0.016 90);
@@ -41,13 +38,13 @@
   --color-on-forest: var(--forest-100);
   --color-on-forest-soft: var(--forest-300);
 
-  /* Geist for headings and text (the same family Coframe uses); Eczar is kept only for the wordmark */
+  /* Geist for headings and text; Eczar only for the wordmark */
   --font-display: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-sans: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-brand: 'Eczar Variable', Georgia, 'Times New Roman', serif;
   --font-script: 'Mrs Saint Delafield', cursive;
 
-  /* Geist reads heavy at 500 in large sizes; a touch lighter matches Coframe's calmer headings */
+  /* Geist reads heavy at 500 in large sizes */
   --font-weight-medium: 450;
 
   /* Type scale: size / line-height pairs by role */
@@ -72,7 +69,7 @@
 
 @layer base {
   html {
-    /* Everything is sized in rem, so this scales the whole site (it reads best at 90%) */
+    /* Scales the whole site, since everything is sized in rem */
     font-size: 90%;
     color-scheme: light;
     -webkit-font-smoothing: antialiased;
@@ -194,7 +191,7 @@
   }
 }
 
-/* Hero entrance: one orchestrated moment on load */
+/* Page-load animations */
 @media (prefers-reduced-motion: no-preference) {
   .rise {
     animation: rise 900ms var(--ease-out) both;
@@ -208,20 +205,6 @@
     }
   }
 
-  .unveil {
-    animation: unveil 1200ms var(--ease-out) 260ms both;
-  }
-  @keyframes unveil {
-    from {
-      clip-path: inset(10% 6% 0 6% round 1.75rem);
-      transform: scale(1.04);
-    }
-    to {
-      clip-path: inset(0 0 0 0 round 1.25rem);
-      transform: scale(1);
-    }
-  }
-
   .draw-underline path {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
@@ -231,14 +214,5 @@
     to {
       stroke-dashoffset: 0;
     }
-  }
-
-  /* Founders' signature writes itself once the letter is in view */
-  .signature {
-    clip-path: inset(0 100% 0 0);
-    transition: clip-path 1600ms var(--ease-in-out);
-  }
-  .signature.is-visible {
-    clip-path: inset(0 0 0 0);
   }
 }

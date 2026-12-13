@@ -2,7 +2,7 @@
 import { DEFAULT_H, DEFAULT_W, dupattaFrame } from '@/lib/strip';
 
 interface Props {
-  /** Element the S should end just below (e.g. the main button), so it fits the text on tall layouts. */
+  /** The ribbon's curve ends just below this element, e.g. the main button */
   anchor?: string;
 }
 const { anchor } = Astro.props;
@@ -25,7 +25,6 @@ const first = dupattaFrame(0);
         <stop offset="0" class="stop-back-a"></stop>
         <stop offset="1" class="stop-back-b"></stop>
       </linearGradient>
-      <!-- A soft streak of light that drifts across the glass -->
       <linearGradient id="dupatta-glint" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="320" y2="-140">
         <stop offset="0" stop-color="white" stop-opacity="0"></stop>
         <stop offset="0.5" stop-color="white" stop-opacity="0.6"></stop>
@@ -43,7 +42,7 @@ const first = dupattaFrame(0);
 </div>
 
 <style>
-  /* The cloth dissolves as it leaves through the top, so its end is never seen */
+  /* Fade the ribbon out at the top */
   .dupatta {
     mask-image: linear-gradient(to bottom, transparent 0, black 14%);
   }
@@ -93,7 +92,6 @@ const first = dupattaFrame(0);
 
   @media (prefers-reduced-motion: no-preference) {
     .dupatta {
-      /* `backwards` so the wipe's clip-path is gone once it finishes and nothing gets cut off */
       animation: dupatta-in 3200ms var(--ease-in-out) 200ms backwards;
     }
     @keyframes dupatta-in {
@@ -140,7 +138,7 @@ const first = dupattaFrame(0);
       hem.setAttribute('d', f.hem);
       rim.setAttribute('d', f.rim);
 
-      // The glint travels up the ribbon every ~14 seconds.
+      // A light streak moves up the ribbon every 14 seconds
       const p = (time / 14) % 1;
       glintGradient.setAttribute(
         'gradientTransform',
@@ -148,12 +146,10 @@ const first = dupattaFrame(0);
       );
     };
 
-    // Draw in real pixels so the cloth never stretches.
     const anchorEl = root.dataset.anchor ? document.querySelector(root.dataset.anchor) : null;
 
     const resize = () => {
       const box = root.getBoundingClientRect();
-      // End the S just below the anchor, so it hugs the text instead of the whole section.
       curveHeight = anchorEl
         ? Math.min(box.height, anchorEl.getBoundingClientRect().bottom - box.top + 48)
         : box.height;
@@ -165,7 +161,7 @@ const first = dupattaFrame(0);
     new ResizeObserver(resize).observe(root);
     resize();
 
-    const FRAME_MS = 1000 / 30; // a slow drift doesn't need 60fps
+    const FRAME_MS = 1000 / 30; // 30fps is enough for a slow drift
     let visible = true;
     let raf = 0;
     let last = 0;

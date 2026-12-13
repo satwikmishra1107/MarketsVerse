@@ -1,27 +1,23 @@
 export const DEFAULT_W = 1440;
 export const DEFAULT_H = 620;
 
-// Centre lines as fractions of the curve area (x of width, y of curve height).
-// Wide screens: a broad S that leaves through the top at about 70% of the width.
+// Points the ribbon passes through, as fractions of the width and height (wide screens)
 const wideSpine: [number, number][] = [
-  // Enters off-screen at the bottom-left, under the buttons, drifting gently right…
   [-0.14, 1.0],
   [0.0, 0.91],
   [0.12, 0.86],
   [0.24, 0.8],
   [0.33, 0.72],
-  // …climbs steeply through the middle (the sketch's S, flipped to rise)…
   [0.4, 0.57],
   [0.45, 0.38],
   [0.51, 0.23],
-  // …softens into a shoulder, then lifts out through the top at about 70% of the width.
   [0.59, 0.14],
   [0.66, 0.07],
   [0.71, -0.05],
   [0.75, -0.23],
 ];
 
-// Phones: the same S, spread wider so it doesn't stand upright, leaving at the top-right corner.
+// Same curve for phones, spread wider
 const narrowSpine: [number, number][] = [
   [-0.25, 1.04],
   [0.0, 0.96],
@@ -71,14 +67,9 @@ export interface DupattaFrame {
   hem: string;
 }
 
-/** Ribbon shape at a moment in time (seconds) for a box of w × h pixels. */
-/**
- * Ribbon shape at a moment in time (seconds) for a box of w × h pixels.
- * `curveH` is how far down the S reaches (defaults to the full box height).
- */
+// The ribbon's shape at `time` seconds, for a box of w × h pixels
 export function dupattaFrame(time: number, w = DEFAULT_W, h = DEFAULT_H, curveH = h): DupattaFrame {
   const spine = w < NARROW_BELOW ? narrowSpine : wideSpine;
-  // Fabric width follows the screen, within sensible limits.
   const fabric = Math.min(Math.max(w * 0.032, 20), 46);
   const twist = 0.55 + time * 0.3;
   const sway = time * 0.38;
@@ -91,7 +82,7 @@ export function dupattaFrame(time: number, w = DEFAULT_W, h = DEFAULT_H, curveH 
   for (let s = 0; s <= SAMPLES; s++) {
     const t = s / SAMPLES;
     const p = pointAt(spine, t, w, curveH);
-    // One slow, soft twist travelling along the cloth. Both ends are off-screen, so no taper.
+    // A slow twist that travels along the ribbon
     const turn = Math.cos(t * Math.PI * 1.15 + twist);
     const half = fabric * Math.sign(turn) * Math.abs(turn) ** 0.8;
     const drift = swayAmp * Math.sin(t * Math.PI * 2.2 + sway) * (0.3 + 0.7 * t);
@@ -102,8 +93,7 @@ export function dupattaFrame(time: number, w = DEFAULT_W, h = DEFAULT_H, curveH 
     facing.push(turn);
   }
 
-  // Split into runs where the same face is towards the viewer; neighbouring runs share
-  // their boundary sample so the fold closes cleanly.
+  // Split into front-facing and back-facing pieces
   const front: string[] = [];
   const back: string[] = [];
   let start = 0;

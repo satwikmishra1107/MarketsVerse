@@ -6,7 +6,7 @@ export const nav = [
   { label: 'Newsletter', href: '/newsletter' },
   { label: 'MarketMate', href: '/market-mate', soon: true },
 ] as const;
-  
+
 export const socials = [
   { name: 'Instagram', href: 'https://instagram.com/', icon: 'instagram' },
   { name: 'YouTube', href: 'https://youtube.com/', icon: 'youtube' },
