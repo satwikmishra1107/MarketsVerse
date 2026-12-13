@@ -1,0 +1,139 @@
+---
+import Base from '@/layouts/Base.astro';
+import HostAvatar from '@/components/HostAvatar.astro';
+import WebinarHero from '@/components/WebinarHero.astro';
+import { upcomingWebinars, formatWhen, seatUrl } from '@/data/webinars';
+
+const upcoming = upcomingWebinars();
+const topics = [...new Set(upcoming.map((w) => w.topic))].sort();
+const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+---
+
+<Base title="Webinars" description="Free live sessions on Google Meet, hosted by people who work in finance, trading, crypto and AI. Ask anything.">
+  <WebinarHero />
+
+  <section class="container-page pt-20 pb-24 sm:pt-24 sm:pb-32" aria-labelledby="all-title" data-webinar-list>
+    <h2 id="all-title" class="scroll-mt-8 text-heading font-medium">Browse by topic</h2>
+
+    <div class="tags -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="group" aria-label="Filter webinars by topic">
+      <button type="button" class="tag" data-topic="all" aria-pressed="true">All</button>
+      {
+        topics.map((t) => (
+          <button type="button" class="tag" data-topic={slugify(t)} aria-pressed="false">
+            {t}
+          </button>
+        ))
+      }
+    </div>
+
+    <ul class="mt-8 divide-y divide-line border-y border-line">
+      {
+        upcoming.map((w) => {
+          const when = formatWhen(w);
+          return (
+            <li class="grid grid-cols-[4.5rem_1fr] gap-5 py-6 sm:grid-cols-[5.5rem_1fr_auto] sm:items-center sm:gap-8" data-topic={slugify(w.topic)}>
+              <span class="date-tile" aria-hidden="true">
+                <span class="text-caption font-medium text-accent uppercase">{when.month}</span>
+                <span class="text-[1.75rem] leading-none font-medium text-ink">{when.day}</span>
+              </span>
+              <div>
+                <p class="text-caption text-ink-faint">
+                  {w.topic} · {when.weekday}, {when.time}
+                </p>
+                <a href={`/webinars/${w.slug}`} class="mt-1 block text-[1.1875rem] leading-snug font-medium text-ink no-underline hover:underline">
+                  {w.title}
+                </a>
+                <p class="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-small text-ink-soft">
+                  <span class="flex items-center gap-2.5">
+                    <HostAvatar host={w.host} size={28} />
+                    <span>
+                      with {w.host.name}, {w.host.role}
+                    </span>
+                  </span>
+                  <span class="hidden text-ink-faint sm:inline" aria-hidden="true">·</span>
+                  <span>{w.enrolled} enrolled</span>
+                </p>
+              </div>
+              <a href={seatUrl(w)} class="btn btn-quiet col-start-2 justify-self-start sm:col-start-auto sm:justify-self-end">
+                Save my seat
+              </a>
+            </li>
+          );
+        })
+      }
+    </ul>
+
+    {upcoming.length === 0 && <p class="mt-8 text-ink-soft">No sessions are scheduled right now. New ones are announced in the newsletter first.</p>}
+  </section>
+</Base>
+
+<style>
+  /* One swipeable row on phones */
+  .tags {
+    scrollbar-width: none;
+  }
+  .tags::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tag {
+    flex: none;
+    white-space: nowrap;
+    min-height: 2.5rem;
+    padding: 0.375rem 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    font-size: var(--text-small);
+    font-weight: 500;
+    color: var(--color-ink-soft);
+    background: transparent;
+    cursor: pointer;
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      border-color 160ms ease;
+  }
+  .tag:hover {
+    border-color: var(--color-ink-faint);
+    color: var(--color-ink);
+  }
+  .tag[aria-pressed='true'] {
+    background: var(--color-ink);
+    border-color: var(--color-ink);
+    color: var(--color-paper-raised);
+  }
+
+  .date-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    aspect-ratio: 1;
+    align-self: start;
+    border-radius: 1rem;
+    background: var(--color-paper-raised);
+    border: 1px solid var(--color-line);
+  }
+  @media (min-width: 40rem) {
+    .date-tile {
+      align-self: center;
+    }
+  }
+
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-webinar-list]');
+  if (root) {
+    const tags = [...root.querySelectorAll<HTMLButtonElement>('.tag')];
+    const rows = [...root.querySelectorAll<HTMLElement>('li[data-topic]')];
+
+    const show = (topic: string) => {
+      tags.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.topic === topic)));
+      rows.forEach((r) => (r.hidden = topic !== 'all' && r.dataset.topic !== topic));
+    };
+
+    tags.forEach((t) => t.addEventListener('click', () => show(t.dataset.topic!)));
+  }
+</script>
