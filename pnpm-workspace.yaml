@@ -2,3 +2,7 @@
 allowBuilds:
   esbuild: true
   sharp: true
+
+# sql-escaper 1.10.5 is under a day old, which Hostinger's pnpm refuses; remove this pin once it's older.
+overrides:
+  sql-escaper: 1.10.4
