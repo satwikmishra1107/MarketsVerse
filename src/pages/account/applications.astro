@@ -1,0 +1,184 @@
+---
+import Base from '@/layouts/Base.astro';
+import { ROLE_NAMES } from '@/lib/roles';
+import { listRequestsForUser, type RoleRequest } from '@/lib/requests';
+import { mentorAnswerRows, safeLink, type AnswerRow } from '@/lib/mentor-form';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect('/signin?next=/account/applications');
+}
+
+const applications = await listRequestsForUser(user.id);
+
+// ?id=5 opens that application on the right. Only their own applications can be picked.
+const pickedId = Number(Astro.url.searchParams.get('id'));
+const picked = applications.find((application) => application.id === pickedId) ?? null;
+
+// Each role has its own form; roles without one yet show the raw answers
+function answerRowsFor(application: RoleRequest): AnswerRow[] {
+  if (application.role === 'host') {
+    return mentorAnswerRows(application.answers);
+  }
+  return Object.entries(application.answers).map(([label, value]) => ({ label, value }));
+}
+
+const formatDate = (date: Date) => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(date);
+
+const statusText = {
+  pending: 'Waiting for review',
+  approved: 'Approved',
+  rejected: 'Not approved',
+};
+---
+
+<Base title="My applications" description="Your MarketsVerse applications and what we decided.">
+  <section class="container-page pt-12 pb-24 sm:pt-16">
+    <p class="text-small font-medium tracking-[0.16em] text-ink-faint uppercase">Your account</p>
+    <h1 class="mt-3 text-title font-medium">My applications</h1>
+    <p class="mt-3 max-w-[60ch] text-ink-soft">Everything you've applied for and what we decided. Open one to see your answers, so you can copy them into a new application.</p>
+
+    {
+      applications.length === 0 && (
+        <div class="panel mt-10 max-w-[36rem]">
+          <p class="text-ink-soft">You haven't applied for anything yet.</p>
+          <a href="/webinars/become-a-mentor" class="btn btn-primary mt-6">
+            Become a mentor
+          </a>
+        </div>
+      )
+    }
+
+    {
+      applications.length > 0 && (
+        <div class="mt-10 grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-10">
+          <ul class="flex flex-col gap-2" aria-label="Your applications">
+            {applications.map((application) => (
+              <li>
+                <a href={`/account/applications?id=${application.id}#details`} class="bar" aria-current={application.id === picked?.id ? 'true' : undefined}>
+                  <div class="min-w-0 flex-1">
+                    <p class="font-medium">{ROLE_NAMES[application.role]}</p>
+                    <p class="text-small text-ink-faint">Applied {formatDate(application.createdAt)}</p>
+                  </div>
+                  <span class:list={['status', `status-${application.status}`]}>{statusText[application.status]}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+
+          <div id="details" class="scroll-mt-6 lg:sticky lg:top-6">
+            {!picked && (
+              <div class="panel text-center text-ink-soft">
+                <p>Choose an application to see what you sent.</p>
+              </div>
+            )}
+
+            {picked && (
+              <article class="panel">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 class="text-heading font-medium">{ROLE_NAMES[picked.role]}</h2>
+                    <p class="mt-1 text-small text-ink-faint">Applied {formatDate(picked.createdAt)}</p>
+                  </div>
+                  <span class:list={['status', `status-${picked.status}`]}>{statusText[picked.status]}</span>
+                </div>
+
+                {picked.status === 'pending' && <p class="mt-4 text-ink-soft">We're checking it. It usually takes around 24 hours.</p>}
+
+                {picked.reviewComment && (
+                  <div class:list={['note mt-5', picked.status === 'rejected' && 'note-rejected']}>
+                    <p class="text-small font-medium">{picked.status === 'rejected' ? 'Why it wasn’t approved' : 'Note from the MarketsVerse team'}</p>
+                    <p class="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">{picked.reviewComment}</p>
+                  </div>
+                )}
+
+                <dl class="mt-6 divide-y divide-line border-y border-line">
+                  {answerRowsFor(picked).map((row) => (
+                    <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
+                      <dt class="text-small text-ink-faint">{row.label}</dt>
+                      <dd class="min-w-0 whitespace-pre-line [overflow-wrap:anywhere]">{row.value}</dd>
+                    </div>
+                  ))}
+                  {safeLink(picked.answers) && (
+                    <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
+                      <dt class="text-small text-ink-faint">Link</dt>
+                      <dd class="min-w-0 break-all">{safeLink(picked.answers)}</dd>
+                    </div>
+                  )}
+                </dl>
+              </article>
+            )}
+          </div>
+        </div>
+      )
+    }
+  </section>
+</Base>
+
+<style>
+  .panel {
+    padding: 1.5rem;
+    border: 1px solid var(--color-line);
+    border-radius: 1.25rem;
+    background: var(--color-paper-raised);
+  }
+  @media (min-width: 40rem) {
+    .panel {
+      padding: 1.75rem 2rem;
+    }
+  }
+
+  /* One collapsed bar per application; the open one is highlighted */
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
+    background: var(--color-paper-raised);
+    color: var(--color-ink);
+    text-decoration: none;
+    transition: border-color 120ms ease;
+  }
+  .bar:hover {
+    border-color: var(--color-ink-faint);
+  }
+  .bar[aria-current='true'] {
+    border-color: var(--color-accent);
+    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
+
+  .status {
+    flex: none;
+    padding: 0.2rem 0.75rem;
+    border-radius: 999px;
+    font-size: var(--text-caption);
+    font-weight: 500;
+  }
+  .status-pending {
+    background: oklch(0.93 0.06 85);
+    color: oklch(0.42 0.08 70);
+  }
+  .status-approved {
+    background: var(--color-accent-wash);
+    color: var(--color-accent-strong);
+  }
+  .status-rejected {
+    background: oklch(0.93 0.04 25);
+    color: oklch(0.48 0.14 25);
+  }
+
+  .note {
+    padding: 0.875rem 1rem;
+    border-left: 3px solid var(--color-accent);
+    border-radius: 0.5rem;
+    background: var(--color-paper-sunk);
+  }
+  .note-rejected {
+    border-left-color: oklch(0.7 0.12 25);
+    background: oklch(0.95 0.03 25);
+  }
+</style>

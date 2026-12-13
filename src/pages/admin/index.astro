@@ -1,0 +1,64 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import { listUsersWithRoles, requireRole } from '@/lib/roles';
+import { countPendingByRole } from '@/lib/requests';
+
+export const prerender = false;
+
+const blocked = requireRole(Astro, 'admin');
+if (blocked) return blocked;
+
+const users = await listUsersWithRoles();
+const pending = await countPendingByRole();
+
+const mentors = users.filter((user) => user.roles.includes('host')).length;
+const writers = users.filter((user) => user.roles.includes('writer')).length;
+
+const cards = [
+  { label: 'Mentor applications waiting', value: pending.host, href: '/admin/webinars', highlight: pending.host > 0 },
+  { label: 'People signed up', value: users.length, href: '/admin/people', highlight: false },
+  { label: 'Mentors', value: mentors, href: '/admin/people', highlight: false },
+  { label: 'Writers', value: writers, href: '/admin/people', highlight: false },
+];
+---
+
+<AdminLayout title="Overview">
+  <p class="text-small font-medium tracking-[0.16em] text-ink-faint uppercase">Admin</p>
+  <h1 class="mt-3 text-title font-medium">Overview</h1>
+  <p class="mt-3 max-w-[60ch] text-ink-soft">What needs your attention across MarketsVerse.</p>
+
+  <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    {
+      cards.map((card) => (
+        <li>
+          <a href={card.href} class:list={['stat-card', card.highlight && 'stat-card-highlight']}>
+            <span class="text-[2.25rem] leading-none font-medium">{card.value}</span>
+            <span class="mt-3 text-small text-ink-soft">{card.label}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</AdminLayout>
+
+<style>
+  .stat-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 1.5rem;
+    border: 1px solid var(--color-line);
+    border-radius: 1.25rem;
+    background: var(--color-paper-raised);
+    color: var(--color-ink);
+    text-decoration: none;
+    transition: border-color 160ms ease;
+  }
+  .stat-card:hover {
+    border-color: var(--color-ink-faint);
+  }
+  .stat-card-highlight {
+    border-color: var(--color-accent);
+    background: var(--color-accent-wash);
+  }
+</style>

@@ -1,0 +1,156 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import { ROLES, isRole, grantRole, removeRole, listUsersWithRoles, requireRole } from '@/lib/roles';
+
+export const prerender = false;
+
+const blocked = requireRole(Astro, 'admin');
+if (blocked) return blocked;
+
+const me = Astro.locals.user!;
+
+// The grant/remove buttons below are small forms that post back to this page
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const userId = String(form.get('userId'));
+  const role = form.get('role');
+  const action = form.get('action');
+
+  // Admins can't remove their own admin role, so the site always keeps at least one admin
+  const removingOwnAdmin = action === 'remove' && userId === me.id && role === 'admin';
+
+  if (isRole(role) && !removingOwnAdmin) {
+    if (action === 'grant') {
+      await grantRole(userId, role, me.id);
+    }
+    if (action === 'remove') {
+      await removeRole(userId, role);
+    }
+  }
+
+  // Reload the page with a normal GET, so refreshing doesn't resend the form
+  return Astro.redirect('/admin/people');
+}
+
+const users = await listUsersWithRoles();
+
+const joined = (date: Date) =>
+  new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(date);
+---
+
+<AdminLayout title="People and roles">
+  <section>
+    <p class="text-small font-medium tracking-[0.16em] text-ink-faint uppercase">Admin</p>
+    <h1 class="mt-3 text-title font-medium">People and roles</h1>
+    <p class="mt-3 max-w-[60ch] text-ink-soft">
+      Everyone who has signed in. Members have no role. Give someone a role to let them host webinars, write content or help run the site.
+    </p>
+
+    <ul class="mt-10 divide-y divide-line border-y border-line">
+      {
+        users.map((user) => {
+          const missingRoles = ROLES.filter((role) => !user.roles.includes(role));
+          return (
+            <li class="grid gap-4 py-5 md:grid-cols-[1fr_auto] md:items-center md:gap-8">
+              <div class="flex min-w-0 items-center gap-4">
+                {user.image ? (
+                  <img src={user.image} alt="" width="44" height="44" referrerpolicy="no-referrer" class="size-11 flex-none rounded-full object-cover" />
+                ) : (
+                  <span class="grid size-11 flex-none place-items-center rounded-full bg-accent-wash font-semibold text-accent-strong">
+                    {user.name.charAt(0)}
+                  </span>
+                )}
+                <div class="min-w-0">
+                  <p class="font-medium">
+                    {user.name}
+                    {user.id === me.id && <span class="text-small font-normal text-ink-faint"> (you)</span>}
+                  </p>
+                  <p class="truncate text-small text-ink-soft">{user.email}</p>
+                  <p class="text-caption text-ink-faint">Joined {joined(user.createdAt)}</p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 md:justify-end">
+                {user.roles.length === 0 && <span class="role-chip text-ink-faint">Member</span>}
+
+                {user.roles.map((role) => {
+                  const canRemove = !(user.id === me.id && role === 'admin');
+                  return (
+                    <form method="post" class="role-chip">
+                      <span class="capitalize">{role}</span>
+                      {canRemove && (
+                        <>
+                          <input type="hidden" name="userId" value={user.id} />
+                          <input type="hidden" name="role" value={role} />
+                          <button type="submit" name="action" value="remove" class="remove-btn" aria-label={`Remove ${role} from ${user.name}`}>
+                            ×
+                          </button>
+                        </>
+                      )}
+                    </form>
+                  );
+                })}
+
+                {missingRoles.length > 0 && (
+                  <form method="post" class="flex items-center gap-2">
+                    <input type="hidden" name="userId" value={user.id} />
+                    <select name="role" class="role-select" aria-label={`Role to give ${user.name}`}>
+                      {missingRoles.map((role) => (
+                        <option value={role} class="capitalize">
+                          {role}
+                        </option>
+                      ))}
+                    </select>
+                    <button type="submit" name="action" value="grant" class="btn btn-quiet min-h-10 px-4 text-small">
+                      Add role
+                    </button>
+                  </form>
+                )}
+              </div>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </section>
+</AdminLayout>
+
+<style>
+  .role-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.25rem;
+    padding: 0.25rem 0.875rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-paper-raised);
+    font-size: var(--text-small);
+    font-weight: 500;
+  }
+
+  .remove-btn {
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-right: -0.375rem;
+    border-radius: 999px;
+    color: var(--color-ink-faint);
+    cursor: pointer;
+  }
+  .remove-btn:hover {
+    background: var(--color-paper-sunk);
+    color: var(--color-ink);
+  }
+
+  .role-select {
+    min-height: 2.5rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-paper-raised);
+    font-size: var(--text-small);
+    text-transform: capitalize;
+  }
+</style>

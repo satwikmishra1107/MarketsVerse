@@ -1,0 +1,137 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import { requireRole } from '@/lib/roles';
+import { isRequestStatus, listRequests, countPendingByRole, type RequestStatus } from '@/lib/requests';
+
+export const prerender = false;
+
+const blocked = requireRole(Astro, 'admin');
+if (blocked) return blocked;
+
+// ?status=approved shows approved ones, and so on. Pending is the default.
+const askedFor = Astro.url.searchParams.get('status');
+let status: RequestStatus = 'pending';
+if (isRequestStatus(askedFor)) {
+  status = askedFor;
+}
+
+const requests = await listRequests('host', status);
+const pending = await countPendingByRole();
+
+const tabs: { status: RequestStatus; label: string }[] = [
+  { status: 'pending', label: 'Waiting' },
+  { status: 'approved', label: 'Approved' },
+  { status: 'rejected', label: 'Rejected' },
+];
+
+const formatDate = (date: Date) =>
+  new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(date);
+---
+
+<AdminLayout title="Webinars">
+  <p class="text-small font-medium tracking-[0.16em] text-ink-faint uppercase">Admin</p>
+  <h1 class="mt-3 text-title font-medium">Mentor applications</h1>
+  <p class="mt-3 max-w-[60ch] text-ink-soft">People who want to host webinars. Open one to read it and approve or reject it.</p>
+
+  <nav class="mt-8 flex gap-2" aria-label="Filter applications">
+    {
+      tabs.map((tab) => (
+        <a href={`/admin/webinars?status=${tab.status}`} class="tab" aria-current={tab.status === status ? 'page' : undefined}>
+          {tab.label}
+          {tab.status === 'pending' && pending.host > 0 && <span class="tab-count">{pending.host}</span>}
+        </a>
+      ))
+    }
+  </nav>
+
+  {
+    requests.length === 0 && (
+      <p class="mt-8 text-ink-soft">
+        {status === 'pending' ? 'No applications waiting. All caught up.' : `No ${status} applications yet.`}
+      </p>
+    )
+  }
+
+  {
+    requests.length > 0 && (
+      <ul class="mt-6 divide-y divide-line border-y border-line">
+        {requests.map((request) => (
+          <li>
+            <a href={`/admin/requests/${request.id}`} class="row">
+              {request.applicant.image ? (
+                <img src={request.applicant.image} alt="" width="44" height="44" referrerpolicy="no-referrer" class="size-11 flex-none rounded-full object-cover" />
+              ) : (
+                <span class="grid size-11 flex-none place-items-center rounded-full bg-accent-wash font-semibold text-accent-strong">
+                  {request.applicant.name.charAt(0)}
+                </span>
+              )}
+              <div class="min-w-0 flex-1">
+                <p class="font-medium">{request.applicant.name}</p>
+                <p class="truncate text-small text-ink-soft">{request.answers.headline}</p>
+              </div>
+              <p class="hidden flex-none text-small text-ink-faint sm:block">
+                {status === 'pending' ? `Applied ${formatDate(request.createdAt)}` : `Reviewed ${formatDate(request.reviewedAt!)}`}
+              </p>
+              <svg class="flex-none text-ink-faint" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</AdminLayout>
+
+<style>
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.375rem 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    font-size: var(--text-small);
+    font-weight: 500;
+    color: var(--color-ink-soft);
+    text-decoration: none;
+  }
+  .tab:hover {
+    border-color: var(--color-ink-faint);
+    color: var(--color-ink);
+  }
+  .tab[aria-current='page'] {
+    background: var(--color-ink);
+    border-color: var(--color-ink);
+    color: var(--color-paper-raised);
+  }
+
+  .tab-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding-inline: 0.35rem;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-paper-raised);
+    font-size: var(--text-caption);
+    font-weight: 600;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.1rem 0.75rem;
+    margin-inline: -0.75rem;
+    border-radius: 0.875rem;
+    color: var(--color-ink);
+    text-decoration: none;
+    transition: background-color 120ms ease;
+  }
+  .row:hover {
+    background: var(--color-paper-raised);
+  }
+</style>

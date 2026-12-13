@@ -1,0 +1,238 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import { requireRole } from '@/lib/roles';
+import { getRequest, reviewRequest } from '@/lib/requests';
+import { mentorAnswerRows, safeLink } from '@/lib/mentor-form';
+
+export const prerender = false;
+
+const blocked = requireRole(Astro, 'admin');
+if (blocked) return blocked;
+
+const me = Astro.locals.user!;
+const id = Number(Astro.params.id);
+
+let request = null;
+if (Number.isInteger(id) && id > 0) {
+  request = await getRequest(id);
+}
+if (!request) {
+  return new Response(null, { status: 404 });
+}
+
+let comment = '';
+let error = '';
+
+if (Astro.request.method === 'POST' && request.status === 'pending') {
+  const form = await Astro.request.formData();
+  const decision = form.get('decision');
+  comment = String(form.get('comment') ?? '').trim();
+
+  if (decision !== 'approved' && decision !== 'rejected') {
+    error = 'Choose approve or reject.';
+  } else if (decision === 'rejected' && !comment) {
+    error = 'Write a short note saying why, so they know what to change.';
+  } else if (comment.length > 1000) {
+    error = 'Keep the note under 1,000 characters.';
+  } else {
+    const saved = await reviewRequest(request.id, decision, comment, me.id);
+    if (!saved) {
+      // Another admin reviewed it first; reload to show their decision
+      return Astro.redirect(`/admin/requests/${request.id}`);
+    }
+    // Back to the list, ready for the next one
+    return Astro.redirect('/admin/webinars');
+  }
+}
+
+const answers = request.answers;
+const rows = mentorAnswerRows(answers);
+const link = safeLink(answers);
+
+const formatDate = (date: Date) =>
+  new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(date);
+
+const statusText = {
+  pending: 'Waiting for review',
+  approved: 'Approved',
+  rejected: 'Rejected',
+};
+---
+
+<AdminLayout title={request.applicant.name} section="/admin/webinars">
+  <a href="/admin/webinars" class="back-link">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m15 6-6 6 6 6"></path>
+    </svg>
+    Mentor applications
+  </a>
+
+  <header class="mt-6 flex flex-wrap items-center gap-5">
+    {
+      request.applicant.image ? (
+        <img src={request.applicant.image} alt="" width="88" height="88" referrerpolicy="no-referrer" class="size-22 flex-none rounded-full object-cover" />
+      ) : (
+        <span class="grid size-22 flex-none place-items-center rounded-full bg-accent-wash text-[2rem] font-semibold text-accent-strong">
+          {request.applicant.name.charAt(0)}
+        </span>
+      )
+    }
+    <div class="min-w-0">
+      <h1 class="text-heading font-medium">{request.applicant.name}</h1>
+      <p class="mt-1 text-ink-soft">{answers.headline}</p>
+      <p class="mt-1 truncate text-small text-ink-faint">{request.applicant.email}</p>
+    </div>
+    <span class:list={['status', `status-${request.status}`]}>{statusText[request.status]}</span>
+  </header>
+
+  <p class="mt-5 text-small text-ink-faint">
+    Applied {formatDate(request.createdAt)} · Member since {formatDate(request.applicant.joinedAt)}
+  </p>
+
+  <div class="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+    <dl class="divide-y divide-line border-y border-line">
+      {
+        rows.map((row) => (
+          <div class="grid gap-1 py-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-6">
+            <dt class="text-small text-ink-faint">{row.label}</dt>
+            <dd class:list={['min-w-0 whitespace-pre-line [overflow-wrap:anywhere]', row.flag && 'flagged']}>{row.value}</dd>
+          </div>
+        ))
+      }
+      {
+        link && (
+          <div class="grid gap-1 py-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-6">
+            <dt class="text-small text-ink-faint">Link</dt>
+            <dd class="min-w-0">
+              <a href={link} target="_blank" rel="noopener noreferrer nofollow" class="break-all text-accent">
+                {link}
+              </a>
+            </dd>
+          </div>
+        )
+      }
+    </dl>
+
+    <aside class="panel">
+      {
+        request.status === 'pending' && (
+          <form method="post" class="flex flex-col gap-4">
+            <h2 class="font-medium">Your decision</h2>
+            <div class="flex flex-col gap-1.5">
+              <label for="comment" class="text-small font-medium">
+                Note to {request.applicant.name.split(' ')[0]}
+              </label>
+              <p class="text-small text-ink-faint" id="comment-hint">
+                Needed if you reject. They'll get this by email once emails are set up.
+              </p>
+              <textarea id="comment" name="comment" rows="5" maxlength="1000" aria-describedby="comment-hint">{comment}</textarea>
+            </div>
+            {error && (
+              <p class="error" role="alert">
+                {error}
+              </p>
+            )}
+            <div class="flex flex-wrap gap-3">
+              <button type="submit" name="decision" value="approved" class="btn btn-primary flex-1">
+                Approve
+              </button>
+              <button type="submit" name="decision" value="rejected" class="btn btn-reject flex-1">
+                Reject
+              </button>
+            </div>
+          </form>
+        )
+      }
+
+      {
+        request.status !== 'pending' && (
+          <div>
+            <h2 class="font-medium">{request.status === 'approved' ? 'Approved' : 'Rejected'}</h2>
+            <p class="mt-2 text-small text-ink-soft">
+              {request.reviewerName ? `By ${request.reviewerName}` : 'By a former admin'}
+              {request.reviewedAt && `, ${formatDate(request.reviewedAt)}`}
+            </p>
+            {request.reviewComment && <p class="mt-4 whitespace-pre-line [overflow-wrap:anywhere]">{request.reviewComment}</p>}
+            {!request.reviewComment && <p class="mt-4 text-small text-ink-faint">No note was added.</p>}
+          </div>
+        )
+      }
+    </aside>
+  </div>
+</AdminLayout>
+
+<style>
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: var(--text-small);
+    font-weight: 500;
+    color: var(--color-ink-soft);
+    text-decoration: none;
+  }
+  .back-link:hover {
+    color: var(--color-ink);
+  }
+
+  .status {
+    padding: 0.35rem 0.9rem;
+    border-radius: 999px;
+    font-size: var(--text-small);
+    font-weight: 500;
+  }
+  .status-pending {
+    background: oklch(0.93 0.06 85);
+    color: oklch(0.42 0.08 70);
+  }
+  .status-approved {
+    background: var(--color-accent-wash);
+    color: var(--color-accent-strong);
+  }
+  .status-rejected {
+    background: oklch(0.93 0.04 25);
+    color: oklch(0.48 0.14 25);
+  }
+
+  /* Answers worth a second look: a SEBI number to verify, or products they sell */
+  .flagged {
+    padding: 0.5rem 0.75rem;
+    border-left: 3px solid oklch(0.75 0.12 75);
+    border-radius: 0.5rem;
+    background: oklch(0.95 0.04 85);
+  }
+
+  .panel {
+    padding: 1.5rem;
+    border: 1px solid var(--color-line);
+    border-radius: 1.25rem;
+    background: var(--color-paper-raised);
+  }
+
+  textarea {
+    width: 100%;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.875rem;
+    background: white;
+    resize: vertical;
+  }
+  textarea:focus {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 0;
+    border-color: transparent;
+  }
+
+  .btn-reject {
+    border: 1px solid oklch(0.8 0.08 25);
+    color: oklch(0.48 0.14 25);
+  }
+  .btn-reject:hover {
+    background: oklch(0.95 0.03 25);
+  }
+
+  .error {
+    font-size: var(--text-small);
+    color: oklch(0.5 0.15 25);
+  }
+</style>

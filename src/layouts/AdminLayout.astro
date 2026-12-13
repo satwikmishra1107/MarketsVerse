@@ -1,0 +1,419 @@
+---
+import '@/styles/global.css';
+import { Image } from 'astro:assets';
+import logoMark from '@/assets/brand/logo-mark.png';
+import Wordmark from '@/components/Wordmark.astro';
+import { countPendingByRole } from '@/lib/requests';
+import type { Role } from '@/lib/roles';
+
+interface Props {
+  title: string;
+  // Which sidebar section to highlight, for pages that live outside their section's address
+  section?: string;
+}
+
+const { title, section: currentSection } = Astro.props;
+
+type Icon = 'overview' | 'people' | 'webinars' | 'newsletter' | 'courses' | 'learn';
+
+interface Section {
+  label: string;
+  href: string;
+  icon: Icon;
+  // Pending applications for this role show as a number next to the section
+  requestsFor?: Role;
+}
+
+const sections: Section[] = [
+  { label: 'Overview', href: '/admin', icon: 'overview' },
+  { label: 'People and roles', href: '/admin/people', icon: 'people' },
+  { label: 'Webinars', href: '/admin/webinars', icon: 'webinars', requestsFor: 'host' },
+  { label: 'Newsletter', href: '/admin/newsletter', icon: 'newsletter' },
+  { label: 'Courses', href: '/admin/courses', icon: 'courses' },
+  { label: 'Learn', href: '/admin/learn', icon: 'learn' },
+];
+
+const pending = await countPendingByRole();
+const totalPending = pending.admin + pending.host + pending.writer;
+
+function badgeFor(section: Section): number {
+  if (section.href === '/admin') {
+    return totalPending;
+  }
+  if (section.requestsFor) {
+    return pending[section.requestsFor];
+  }
+  return 0;
+}
+
+const path = Astro.url.pathname;
+function isCurrent(href: string): boolean {
+  if (currentSection) {
+    return href === currentSection;
+  }
+  if (href === '/admin') {
+    return path === '/admin' || path === '/admin/';
+  }
+  return path === href || path.startsWith(`${href}/`);
+}
+---
+
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} · Admin · MarketsVerse</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta name="theme-color" content="#f4efe4" />
+    <script is:inline>
+      // Apply the saved collapsed/expanded sidebar before the page paints, so it doesn't jump
+      try {
+        if (localStorage.getItem('admin-sidebar') === 'collapsed') {
+          document.documentElement.dataset.sidebar = 'collapsed';
+        }
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-paper"
+      >Skip to content</a
+    >
+
+    <aside id="admin-sidebar" class="sidebar" aria-label="Admin sections">
+      <div class="flex h-18 items-center gap-2 px-4">
+        <a href="/" class="sidebar-brand flex min-w-0 items-center gap-2 rounded-md no-underline" aria-label="MarketsVerse home">
+          <Image src={logoMark} alt="" height={28} class="h-7 w-auto flex-none" loading="eager" />
+          <Wordmark class="sidebar-label text-[1.4rem]" />
+        </a>
+        <button type="button" class="icon-btn drawer-only ml-auto" data-drawer-close aria-label="Close menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18"></path>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="flex-1 overflow-y-auto px-3 pt-2">
+        <ul class="flex flex-col gap-1">
+          {
+            sections.map((section) => {
+              const count = badgeFor(section);
+              return (
+                <li>
+                  <a href={section.href} class="side-link" aria-current={isCurrent(section.href) ? 'page' : undefined} title={section.label}>
+                    <svg class="flex-none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      {section.icon === 'overview' && (
+                        <>
+                          <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+                          <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+                          <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+                          <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+                        </>
+                      )}
+                      {section.icon === 'people' && (
+                        <>
+                          <circle cx="9" cy="8.5" r="3.25" />
+                          <path d="M3.5 19c.9-3 3-4.75 5.5-4.75S13.6 16 14.5 19" />
+                          <path d="M15.5 5.6a3.25 3.25 0 0 1 0 5.8M17 14.6c1.6.6 2.8 2.1 3.5 4.4" />
+                        </>
+                      )}
+                      {section.icon === 'webinars' && (
+                        <>
+                          <rect x="3.5" y="6.5" width="12" height="11" rx="2.5" />
+                          <path d="m15.5 10.5 5-3v9l-5-3" />
+                        </>
+                      )}
+                      {section.icon === 'newsletter' && (
+                        <>
+                          <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+                          <path d="m4.5 7 7.5 6 7.5-6" />
+                        </>
+                      )}
+                      {section.icon === 'courses' && (
+                        <>
+                          <path d="M4.5 5.5c2.8-1 5.3-.7 7.5 1 2.2-1.7 4.7-2 7.5-1v13c-2.8-1-5.3-.7-7.5 1-2.2-1.7-4.7-2-7.5-1z" />
+                          <path d="M12 6.5v13" />
+                        </>
+                      )}
+                      {section.icon === 'learn' && (
+                        <>
+                          <path d="M9 17.5h6M10 20.5h4" />
+                          <path d="M12 3.5a6 6 0 0 0-3.5 10.9c.5.4.5.9.5 1.6h6c0-.7 0-1.2.5-1.6A6 6 0 0 0 12 3.5z" />
+                        </>
+                      )}
+                    </svg>
+                    <span class="sidebar-label flex-1 truncate">{section.label}</span>
+                    {count > 0 && (
+                      <span class="badge" aria-label={`${count} pending`}>
+                        {count}
+                      </span>
+                    )}
+                  </a>
+                </li>
+              );
+            })
+          }
+        </ul>
+      </nav>
+
+      <div class="flex flex-col gap-1 border-t border-line px-3 py-3">
+        <a href="/" class="side-link" title="Back to site">
+          <svg class="flex-none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5m6-6-6 6 6 6"></path>
+          </svg>
+          <span class="sidebar-label">Back to site</span>
+        </a>
+        <button type="button" class="side-link desktop-only" data-sidebar-collapse aria-controls="admin-sidebar" aria-expanded="true" title="Collapse sidebar">
+          <svg class="collapse-icon flex-none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect>
+            <path d="M9.5 4.5v15M15.5 10l-2 2 2 2"></path>
+          </svg>
+          <span class="sidebar-label">Collapse</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Dark layer behind the drawer on phones; tapping it closes the drawer -->
+    <div class="backdrop lg:hidden" data-drawer-close aria-hidden="true"></div>
+
+    <div class="admin-content">
+      <header class="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-paper px-4 lg:hidden">
+        <button type="button" class="icon-btn" data-drawer-open aria-controls="admin-sidebar" aria-expanded="false" aria-label="Open menu">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </button>
+        <p class="font-medium">{title}</p>
+        {totalPending > 0 && <span class="badge ml-auto">{totalPending} pending</span>}
+      </header>
+
+      <main id="main" class="px-4 pt-8 pb-24 sm:px-8 sm:pt-12 lg:px-12">
+        <div class="mx-auto max-w-[68rem]">
+          <slot />
+        </div>
+      </main>
+    </div>
+  </body>
+</html>
+
+<style>
+  :root {
+    --sidebar-open: 16.5rem;
+    --sidebar-closed: 4.75rem;
+  }
+
+  .sidebar {
+    position: fixed;
+    inset-block: 0;
+    left: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    width: var(--sidebar-open);
+    border-right: 1px solid var(--color-line);
+    background: var(--color-paper-raised);
+  }
+
+  .side-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 0.75rem;
+    color: var(--color-ink-soft);
+    font-weight: 500;
+    text-align: start;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+  .side-link:hover {
+    background: var(--color-paper-sunk);
+    color: var(--color-ink);
+  }
+  .side-link[aria-current='page'] {
+    background: var(--color-accent-wash);
+    color: var(--color-accent-strong);
+  }
+
+  .badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    padding-inline: 0.4rem;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-paper-raised);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+  .icon-btn:hover {
+    background: var(--color-paper-sunk);
+  }
+
+  /* Desktop: the sidebar always shows, and can shrink down to just icons */
+  @media (min-width: 64rem) {
+    .admin-content {
+      margin-left: var(--sidebar-open);
+    }
+
+    :global(html[data-sidebar='collapsed']) .sidebar {
+      width: var(--sidebar-closed);
+    }
+    :global(html[data-sidebar='collapsed']) .admin-content {
+      margin-left: var(--sidebar-closed);
+    }
+    :global(html[data-sidebar='collapsed']) .sidebar-label {
+      display: none;
+    }
+    :global(html[data-sidebar='collapsed']) .sidebar-brand {
+      margin-inline: auto;
+    }
+    :global(html[data-sidebar='collapsed']) .side-link {
+      position: relative;
+      justify-content: center;
+      padding-inline: 0;
+    }
+    /* With no room for the number, pending items show as a small dot on the icon */
+    :global(html[data-sidebar='collapsed']) .side-link .badge {
+      position: absolute;
+      top: 0.4rem;
+      right: 0.85rem;
+      min-width: 0;
+      width: 0.6rem;
+      height: 0.6rem;
+      padding: 0;
+      font-size: 0;
+    }
+    :global(html[data-sidebar='collapsed']) .collapse-icon {
+      transform: scaleX(-1);
+    }
+  }
+
+  /* Phones and tablets: the sidebar becomes a drawer that slides in from the left */
+  @media (max-width: 63.99rem) {
+    .sidebar {
+      width: min(var(--sidebar-open), 85vw);
+      transform: translateX(-100%);
+      visibility: hidden;
+      box-shadow: 0 0 40px -10px oklch(0.25 0.03 165 / 0.35);
+      transition:
+        transform 280ms var(--ease-out),
+        visibility 0s linear 280ms;
+    }
+    :global(html[data-drawer='open']) .sidebar {
+      transform: translateX(0);
+      visibility: visible;
+      transition: transform 280ms var(--ease-out);
+    }
+
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: oklch(0.25 0.03 165 / 0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 280ms ease;
+    }
+    :global(html[data-drawer='open']) .backdrop {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    /* Stop the page behind from scrolling while the drawer is open */
+    :global(html[data-drawer='open']) {
+      overflow: hidden;
+    }
+  }
+
+  @media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
+    .sidebar,
+    .admin-content {
+      transition-property: width, margin-left;
+      transition-duration: 220ms;
+      transition-timing-function: var(--ease-out);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar,
+    .backdrop {
+      transition: none !important;
+    }
+  }
+</style>
+
+<script>
+  const html = document.documentElement;
+  const openButton = document.querySelector<HTMLButtonElement>('[data-drawer-open]');
+  const closeButtons = document.querySelectorAll<HTMLElement>('[data-drawer-close]');
+  const collapseButton = document.querySelector<HTMLButtonElement>('[data-sidebar-collapse]');
+
+  // Drawer on phones
+  function setDrawerOpen(open: boolean) {
+    if (open) {
+      html.dataset.drawer = 'open';
+    } else {
+      delete html.dataset.drawer;
+    }
+    openButton?.setAttribute('aria-expanded', String(open));
+  }
+
+  openButton?.addEventListener('click', () => setDrawerOpen(true));
+  closeButtons.forEach((button) => button.addEventListener('click', () => setDrawerOpen(false)));
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && html.dataset.drawer === 'open') {
+      setDrawerOpen(false);
+      openButton?.focus();
+    }
+  });
+
+  // Close the drawer if the window is widened to desktop size
+  window.matchMedia('(min-width: 64rem)').addEventListener('change', (event) => {
+    if (event.matches) {
+      setDrawerOpen(false);
+    }
+  });
+
+  // Collapse to icons on desktop, remembered for next time
+  function showCollapsedState() {
+    const collapsed = html.dataset.sidebar === 'collapsed';
+    collapseButton?.setAttribute('aria-expanded', String(!collapsed));
+    collapseButton?.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+  }
+
+  collapseButton?.addEventListener('click', () => {
+    const collapsed = html.dataset.sidebar === 'collapsed';
+    if (collapsed) {
+      delete html.dataset.sidebar;
+    } else {
+      html.dataset.sidebar = 'collapsed';
+    }
+    try {
+      localStorage.setItem('admin-sidebar', collapsed ? 'expanded' : 'collapsed');
+    } catch {}
+    showCollapsedState();
+  });
+
+  showCollapsedState();
+</script>

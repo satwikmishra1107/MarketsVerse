@@ -81,7 +81,10 @@ const fontClass = { display: 'font-display font-semibold', brand: 'font-brand fo
     <p class="rise mt-6 max-w-[44ch] text-lead text-on-forest-soft" style="--i:2">
       Free sessions on Google Meet, run by people who work in finance, trading, crypto and AI.
     </p>
-    <a href="#all-title" class="rise btn btn-on-forest mt-9" style="--i:3">Browse webinars</a>
+    <div class="rise mt-9 flex flex-wrap justify-center gap-3" style="--i:3">
+      <a href="#all-title" class="btn btn-on-forest">Browse webinars</a>
+      <a href="/webinars/become-a-mentor" class="btn btn-on-forest-outline">Become a mentor</a>
+    </div>
   </div>
 </section>
 
@@ -93,6 +96,15 @@ const fontClass = { display: 'font-display font-semibold', brand: 'font-brand fo
       radial-gradient(60% 50% at 50% 45%, oklch(0.36 0.06 160), transparent 70%),
       radial-gradient(40% 40% at 10% 100%, oklch(0.33 0.06 190 / 0.7), transparent 70%),
       var(--color-forest);
+  }
+
+  .btn-on-forest-outline {
+    border: 1px solid oklch(1 0 0 / 0.35);
+    color: var(--color-on-forest);
+  }
+  .btn-on-forest-outline:hover {
+    border-color: var(--color-on-forest);
+    background: oklch(1 0 0 / 0.08);
   }
 
   .glow {
