@@ -1,0 +1,57 @@
+---
+/** Small drawings for the webinar hero posters. They use the poster's text colour. */
+interface Props {
+  kind?: 'coin' | 'candles' | 'bars' | 'line' | 'pie' | 'rupee' | 'spark' | 'bell';
+}
+const { kind } = Astro.props;
+---
+
+{
+  kind && (
+    <svg class="h-[38%] w-auto self-end opacity-90" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      {kind === 'coin' && (
+        <>
+          <circle cx="32" cy="32" r="24" />
+          <circle cx="32" cy="32" r="17" stroke-width="1.5" />
+          <path d="M27 22v20M27 22h7a5 5 0 0 1 0 10h-7M27 32h8a5 5 0 0 1 0 10h-8M30 18v4M30 42v4" stroke-width="2.5" />
+        </>
+      )}
+      {kind === 'candles' && (
+        <>
+          <path d="M12 14v36M24 22v30M36 10v32M48 18v28" stroke-width="2" />
+          <rect x="8" y="22" width="8" height="18" rx="1" fill="#e5533d" stroke="none" />
+          <rect x="20" y="28" width="8" height="16" rx="1" fill="#4cc38a" stroke="none" />
+          <rect x="32" y="16" width="8" height="18" rx="1" fill="#4cc38a" stroke="none" />
+          <rect x="44" y="24" width="8" height="14" rx="1" fill="#e5533d" stroke="none" />
+        </>
+      )}
+      {kind === 'bars' && (
+        <>
+          <path d="M10 54h46" />
+          <rect x="12" y="40" width="8" height="14" rx="1.5" fill="currentColor" stroke="none" />
+          <rect x="25" y="30" width="8" height="24" rx="1.5" fill="currentColor" stroke="none" />
+          <rect x="38" y="20" width="8" height="34" rx="1.5" fill="currentColor" stroke="none" />
+          <path d="M14 30 L29 20 L42 12 L52 8" stroke-width="2.5" />
+        </>
+      )}
+      {kind === 'line' && <path d="M6 48 L20 36 L30 42 L44 22 L58 12 M48 12h10v10" />}
+      {kind === 'pie' && (
+        <>
+          <circle cx="32" cy="32" r="24" />
+          <path d="M32 8v24l17 17" />
+          <path d="M32 32 L8.5 37" />
+        </>
+      )}
+      {kind === 'rupee' && <path d="M18 12h28M18 24h28M18 12h6a12 12 0 0 1 0 24h-6l22 20" stroke-width="4" />}
+      {kind === 'spark' && (
+        <path d="M32 6c2 14 6 18 20 20-14 2-18 6-20 20-2-14-6-18-20-20 14-2 18-6 20-20ZM50 42c1 6 3 8 8 9-5 1-7 3-8 8-1-5-3-7-8-8 5-1 7-3 8-9Z" fill="currentColor" stroke="none" />
+      )}
+      {kind === 'bell' && (
+        <>
+          <path d="M18 44V30a14 14 0 0 1 28 0v14l4 6H14l4-6Z" />
+          <path d="M28 56a4 4 0 0 0 8 0M32 10v6" />
+        </>
+      )}
+    </svg>
+  )
+}

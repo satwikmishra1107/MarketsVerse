@@ -1,0 +1,223 @@
+---
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import Motif from './PosterMotif.astro';
+
+/**
+ * The floating cards around the webinars headline. They show the kinds of talks we host, not specific webinars.
+ * To use a picture instead of the drawn poster, import it and set `image` on the card.
+ */
+type MotifKind = 'coin' | 'candles' | 'bars' | 'line' | 'pie' | 'rupee' | 'spark' | 'bell';
+
+interface Card {
+  /** Small line above the title */
+  kicker: string;
+  title: string;
+  bg: string;
+  fg: string;
+  font?: 'display' | 'brand' | 'script' | 'mono';
+  motif?: MotifKind;
+  image?: ImageMetadata;
+  /** Card width in px on desktop */
+  w: number;
+  /** Centre of the card as % of the hero, desktop */
+  x: number;
+  y: number;
+  /** Position on phones; cards without one are hidden there */
+  m?: [number, number];
+  tilt: number;
+  /** How strongly the card follows the mouse (0–1) */
+  depth: number;
+}
+
+const cards: Card[] = [
+  { kicker: 'Learn the basics', title: 'Crypto', bg: '#f2b33d', fg: '#1f1a10', font: 'display', motif: 'coin', w: 150, x: 9, y: 17, m: [14, 8], tilt: -6, depth: 0.6 },
+  { kicker: 'Mood check', title: 'Bull or bear?', bg: '#efe5cf', fg: '#173b2e', font: 'script', motif: 'line', w: 190, x: 27, y: 9, tilt: 4, depth: 0.35 },
+  { kicker: 'Price action', title: 'Reading charts', bg: '#10241d', fg: '#e9efe3', font: 'display', motif: 'candles', w: 176, x: 12, y: 53, m: [86, 9], tilt: 3, depth: 0.8 },
+  { kicker: 'Start small', title: 'SIP', bg: '#cfe8d5', fg: '#173b2e', font: 'brand', motif: 'bars', w: 140, x: 27, y: 84, m: [16, 92], tilt: -4, depth: 0.5 },
+  { kicker: 'Safe haven', title: 'Gold vs equity', bg: '#d9b45a', fg: '#2a210c', font: 'brand', motif: 'spark', w: 160, x: 4, y: 88, tilt: 7, depth: 0.9 },
+  { kicker: 'Listing day', title: 'IPO season', bg: '#e5533d', fg: '#fff4ec', font: 'display', motif: 'bell', w: 186, x: 76, y: 12, m: [50, 3], tilt: 5, depth: 0.45 },
+  { kicker: 'Derivatives', title: 'Options 101', bg: '#2f4bd8', fg: '#ffffff', font: 'mono', motif: 'line', w: 160, x: 93, y: 36, tilt: -5, depth: 0.7 },
+  { kicker: 'Economy', title: 'Budget day', bg: '#f6f1e6', fg: '#173b2e', font: 'brand', motif: 'rupee', w: 170, x: 82, y: 58, m: [84, 92], tilt: -3, depth: 0.55 },
+  { kicker: 'The future', title: 'AI × Finance', bg: 'linear-gradient(140deg, #5b3fd1, #1f9a8f)', fg: '#ffffff', font: 'display', motif: 'spark', w: 172, x: 92, y: 86, tilt: 6, depth: 0.85 },
+  { kicker: 'Careers', title: 'Life in IB', bg: '#1c1c1a', fg: '#f2b33d', font: 'brand', motif: 'bars', w: 176, x: 70, y: 90, m: [50, 97], tilt: -5, depth: 0.4 },
+  { kicker: 'Long term', title: 'Mutual funds', bg: '#9fd4b5', fg: '#173b2e', font: 'display', motif: 'pie', w: 200, x: 50, y: 1, tilt: -2, depth: 0.25 },
+  { kicker: 'RBI watch', title: 'Rate cut?', bg: '#f7c6b6', fg: '#5a1d12', font: 'script', motif: 'line', w: 168, x: 49, y: 101, tilt: 3, depth: 0.3 },
+];
+
+const fontClass = { display: 'font-display font-semibold', brand: 'font-brand font-bold', script: 'font-script', mono: 'font-mono font-semibold' };
+---
+
+<section class="webinar-hero relative isolate mx-2 overflow-hidden rounded-[1.75rem] sm:mx-4" aria-labelledby="webinars-title" data-webinar-hero>
+  <div class="cards absolute inset-0 -z-10" aria-hidden="true">
+    {
+      cards.map((c, i) => (
+        <div
+          class:list={['card-pos', !c.m && 'max-sm:hidden']}
+          style={`--x:${c.x}%;--y:${c.y}%;--mx:${c.m?.[0] ?? 0}%;--my:${c.m?.[1] ?? 0}%;--w:${c.w}px;--i:${i}`}
+          data-depth={c.depth}
+        >
+          <div class="card-float" style={`--tilt:${c.tilt}deg;--dur:${7 + (i % 4) * 1.5}s;--delay:${-(i * 1.3)}s`}>
+            <div class="card-frame">
+              {c.image ? (
+                <Image src={c.image} alt="" width={c.w * 2} class="poster object-cover" />
+              ) : (
+                <div class="poster flex flex-col justify-between p-[9%]" style={`background:${c.bg};color:${c.fg}`}>
+                  <span class="text-[0.62em] font-semibold tracking-[0.12em] uppercase opacity-75">{c.kicker}</span>
+                  <Motif kind={c.motif} />
+                  <span class:list={['title', fontClass[c.font ?? 'display'], c.font === 'script' && 'script']}>{c.title}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+
+  <div class="relative mx-auto flex min-h-[inherit] max-w-[40rem] flex-col items-center justify-center px-6 text-center">
+    <p class="rise text-small font-medium tracking-[0.16em] text-on-forest-soft uppercase" style="--i:0">MarketsVerse webinars</p>
+    <h1 id="webinars-title" class="rise mt-5 text-display font-medium text-on-forest" style="--i:1">
+      Learn live.<br />
+      <span class="glow">Ask anything.</span>
+    </h1>
+    <p class="rise mt-6 max-w-[44ch] text-lead text-on-forest-soft" style="--i:2">
+      Free sessions on Google Meet, run by people who work in finance, trading, crypto and AI.
+    </p>
+    <a href="#all-title" class="rise btn btn-on-forest mt-9" style="--i:3">Browse webinars</a>
+  </div>
+</section>
+
+
+<style>
+  .webinar-hero {
+    min-height: clamp(40rem, calc(100svh - 6rem), 54rem);
+    background:
+      radial-gradient(60% 50% at 50% 45%, oklch(0.36 0.06 160), transparent 70%),
+      radial-gradient(40% 40% at 10% 100%, oklch(0.33 0.06 190 / 0.7), transparent 70%),
+      var(--color-forest);
+  }
+
+  .glow {
+    background: linear-gradient(90deg, oklch(0.88 0.13 118), oklch(0.86 0.1 160) 55%, oklch(0.86 0.08 200));
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+  }
+
+  .card-pos {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--w);
+    translate: -50% -50%;
+  }
+  @media (max-width: 39.99rem) {
+    .webinar-hero {
+      min-height: 46rem;
+    }
+    .card-pos {
+      left: var(--mx);
+      top: var(--my);
+      width: calc(var(--w) * 0.62);
+    }
+  }
+
+  .card-float {
+    rotate: var(--tilt);
+  }
+
+  /* A dark frame around each poster, like a print on a board */
+  .card-frame {
+    padding: 6px;
+    border-radius: 18px;
+    background: oklch(0.22 0.02 165);
+    border: 1px solid oklch(1 0 0 / 0.08);
+    box-shadow:
+      0 30px 60px -20px oklch(0 0 0 / 0.55),
+      inset 0 1px 0 oklch(1 0 0 / 0.06);
+  }
+
+  .poster {
+    display: flex;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 13px;
+    overflow: hidden;
+    font-size: calc(var(--w) * 0.1);
+  }
+  @media (max-width: 39.99rem) {
+    .poster {
+      font-size: calc(var(--w) * 0.062);
+    }
+  }
+
+  .title {
+    font-size: 1.55em;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .title.script {
+    font-size: 2em;
+    letter-spacing: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .card-pos {
+      animation: card-in 900ms var(--ease-out) both;
+      animation-delay: calc(var(--i) * 70ms + 150ms);
+    }
+    @keyframes card-in {
+      from {
+        opacity: 0;
+        scale: 0.85;
+      }
+    }
+
+    .card-float {
+      animation: drift var(--dur) ease-in-out var(--delay) infinite;
+    }
+    @keyframes drift {
+      0%,
+      100% {
+        translate: 0 0;
+        rotate: var(--tilt);
+      }
+      50% {
+        translate: 0 -14px;
+        rotate: calc(var(--tilt) * -0.4);
+      }
+    }
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+
+  const hero = document.querySelector<HTMLElement>('[data-webinar-hero]');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finePointer = window.matchMedia('(pointer: fine)').matches;
+
+  // Cards lean away from the mouse, the nearer ones more, so the hero feels deep. Mouse only.
+  if (hero && !reduceMotion && finePointer) {
+    const cards = [...hero.querySelectorAll<HTMLElement>('.card-frame')].map((el) => {
+      const depth = Number(el.closest<HTMLElement>('[data-depth]')!.dataset.depth);
+      return {
+        depth,
+        x: gsap.quickTo(el, 'x', { duration: 1.2, ease: 'power3.out' }),
+        y: gsap.quickTo(el, 'y', { duration: 1.2, ease: 'power3.out' }),
+      };
+    });
+
+    hero.addEventListener('pointermove', (e) => {
+      const box = hero.getBoundingClientRect();
+      const dx = (e.clientX - box.left) / box.width - 0.5;
+      const dy = (e.clientY - box.top) / box.height - 0.5;
+      cards.forEach((c) => {
+        c.x(dx * -40 * c.depth);
+        c.y(dy * -30 * c.depth);
+      });
+    });
+    hero.addEventListener('pointerleave', () => cards.forEach((c) => (c.x(0), c.y(0))));
+  }
+</script>

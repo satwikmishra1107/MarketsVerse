@@ -6,8 +6,10 @@ interface Props {
   host: Host;
   /** Diameter in px */
   size?: number;
+  /** Load right away (for photos at the top of the page) */
+  eager?: boolean;
 }
-const { host, size = 40 } = Astro.props;
+const { host, size = 40, eager = false } = Astro.props;
 const initials = host.name
   .split(' ')
   .map((part) => part[0])
@@ -24,6 +26,7 @@ const initials = host.name
       height={size * 2}
       fit="cover"
       position="top"
+      loading={eager ? 'eager' : 'lazy'}
       class="flex-none rounded-full object-cover ring-1 ring-black/5"
       style={{ width: `${size}px`, height: `${size}px` }}
     />
