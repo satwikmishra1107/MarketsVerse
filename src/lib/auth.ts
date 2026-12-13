@@ -39,17 +39,6 @@ export const auth = betterAuth({
     // Only send the login cookie over https
     useSecureCookies: true,
   },
-  user: {
-    additionalFields: {
-      // Only the server can change this
-      role: {
-        type: ['member', 'host', 'admin'],
-        required: false,
-        defaultValue: 'member',
-        input: false,
-      },
-    },
-  },
 });
 
 export type Session = typeof auth.$Infer.Session;
