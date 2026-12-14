@@ -293,6 +293,42 @@ export async function moveChapter(moduleId: number, chapterId: number, direction
   }
 }
 
+// ---------- For the sitemap ----------
+
+export interface PublicLearnPage {
+  path: string;
+  updatedAt: Date;
+}
+
+// Every module and chapter readers can see, with when it last changed
+export async function listPublicLearnPages(): Promise<PublicLearnPage[]> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT learn_modules.slug AS moduleSlug, learn_modules.updated_at AS moduleUpdatedAt,
+            learn_chapters.slug AS chapterSlug, learn_chapters.updated_at AS chapterUpdatedAt
+     FROM learn_chapters
+     JOIN learn_modules ON learn_modules.id = learn_chapters.module_id
+     WHERE learn_chapters.published = 1
+     ORDER BY learn_modules.position, learn_chapters.position`,
+  );
+
+  const pages: PublicLearnPage[] = [];
+  const modulesAdded = new Map<string, PublicLearnPage>();
+  for (const row of rows) {
+    // A module page changes whenever one of its chapters does, since it lists them
+    let modulePage = modulesAdded.get(row.moduleSlug);
+    if (!modulePage) {
+      modulePage = { path: `/learn/${row.moduleSlug}`, updatedAt: row.moduleUpdatedAt };
+      modulesAdded.set(row.moduleSlug, modulePage);
+      pages.push(modulePage);
+    }
+    if (row.chapterUpdatedAt > modulePage.updatedAt) {
+      modulePage.updatedAt = row.chapterUpdatedAt;
+    }
+    pages.push({ path: `/learn/${row.moduleSlug}/${row.chapterSlug}`, updatedAt: row.chapterUpdatedAt });
+  }
+  return pages;
+}
+
 // ---------- Chapter images (pasted into the writing box) ----------
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
