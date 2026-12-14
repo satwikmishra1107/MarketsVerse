@@ -41,8 +41,8 @@ function chapterCount(count: number): string {
 }
 ---
 
-<Base title="Learn" description="Step-by-step modules on the stock market, the economy, crypto and more. Start at module 1 or jump to what you need." scale={0.9}>
-  <section class="container-page pt-16 pb-24 sm:pt-24 sm:pb-32">
+<Base title="Learn" description="Step-by-step modules on the stock market, the economy, crypto and more. Start at module 1 or jump to what you need.">
+  <section class="learn-page container-page pt-16 pb-24 sm:pt-24 sm:pb-32">
     <div class="grid items-end gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-16">
       <div>
         <h1 class="rise text-display font-medium">Learn</h1>
@@ -109,6 +109,11 @@ function chapterCount(count: number): string {
 </Base>
 
 <style>
+  /* The Learn page reads a little smaller than the rest of the site; the header and footer stay normal size */
+  .learn-page {
+    zoom: 0.9;
+  }
+
   .module-link:hover .module-title {
     text-decoration: underline;
     text-decoration-thickness: 1px;
