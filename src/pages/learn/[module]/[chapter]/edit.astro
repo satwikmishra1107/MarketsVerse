@@ -1,0 +1,80 @@
+---
+import Base from '@/layouts/Base.astro';
+import ChapterForm from '@/components/learn/ChapterForm.astro';
+import { requireWriter, getModule, getChapter, updateChapter, deleteChapter } from '@/lib/learn';
+
+export const prerender = false;
+
+const blocked = requireWriter(Astro);
+if (blocked) return blocked;
+
+const module = await getModule(Astro.params.module ?? '');
+let chapter = null;
+if (module) {
+  chapter = await getChapter(module.id, Astro.params.chapter ?? '');
+}
+if (!module || !chapter) {
+  return new Response(null, { status: 404 });
+}
+
+let markdown = chapter.bodyMd;
+let formError = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+
+  if (form.get('intent') === 'delete') {
+    await deleteChapter(chapter.id);
+    return Astro.redirect(`/learn/${module.slug}`);
+  }
+
+  markdown = String(form.get('markdown') ?? '');
+  if (!markdown.trim()) {
+    formError = 'The chapter is empty. Write something, or delete the chapter below.';
+  } else {
+    const saved = await updateChapter(chapter, markdown);
+    if (saved.slug) {
+      const next = new URLSearchParams({ saved: '1' });
+      if (saved.missingImages.length > 0) {
+        next.set('missing', saved.missingImages.join('|'));
+      }
+      return Astro.redirect(`/learn/${module.slug}/${saved.slug}?${next}`);
+    }
+    formError = saved.error ?? 'Something went wrong. Try again.';
+  }
+}
+
+const backHref = `/learn/${module.slug}/${chapter.slug}`;
+---
+
+<Base title={`Edit ${chapter.title}`}>
+  <section class="container-page max-w-[52rem] pt-16 pb-24 sm:pt-24">
+    <a href={backHref} class="text-small text-ink-faint no-underline hover:underline">← {chapter.title}</a>
+    <h1 class="mt-4 text-title font-medium">Edit chapter</h1>
+    <p class="mt-3 text-ink-soft">
+      The chapter’s address stays <code>/learn/{module.slug}/{chapter.slug}</code> even if you change the title, so links to it keep working.
+    </p>
+    {formError && <p class="form-message is-error mt-8" role="alert">{formError}</p>}
+    <div class="mt-10">
+      <ChapterForm markdown={markdown} submitLabel="Save changes" cancelHref={backHref} />
+    </div>
+
+    <form method="post" class="mt-16 border-t border-line pt-8" data-confirm="Delete this chapter and its images? This can’t be undone.">
+      <input type="hidden" name="intent" value="delete" />
+      <h2 class="text-[1.125rem] font-medium">Delete chapter</h2>
+      <p class="mt-2 text-small text-ink-soft">Removes the chapter and its images for good.</p>
+      <button type="submit" class="btn btn-danger mt-4">Delete chapter</button>
+    </form>
+  </section>
+</Base>
+
+<script>
+  // Ask before deleting
+  document.querySelectorAll<HTMLFormElement>('form[data-confirm]').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+      if (!window.confirm(form.dataset.confirm)) {
+        event.preventDefault();
+      }
+    });
+  });
+</script>

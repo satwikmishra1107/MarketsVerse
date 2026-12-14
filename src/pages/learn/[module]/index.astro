@@ -1,0 +1,157 @@
+---
+import Base from '@/layouts/Base.astro';
+import Motif from '@/components/PosterMotif.astro';
+import { listModules, visibleModules, canEditLearn, listChapters, moveChapter } from '@/lib/learn';
+
+export const prerender = false;
+
+const canEdit = canEditLearn(Astro.locals);
+const modules = visibleModules(await listModules(), canEdit);
+const moduleIndex = modules.findIndex((module) => module.slug === Astro.params.module);
+if (moduleIndex === -1) {
+  return new Response(null, { status: 404 });
+}
+const module = modules[moduleIndex];
+
+// Writers can move chapters up and down
+if (Astro.request.method === 'POST' && canEdit) {
+  const form = await Astro.request.formData();
+  const direction = form.get('direction');
+  const chapterId = Number(form.get('chapterId'));
+  if ((direction === 'up' || direction === 'down') && Number.isInteger(chapterId)) {
+    await moveChapter(module.id, chapterId, direction);
+  }
+  return Astro.redirect(`/learn/${module.slug}#chapter-${chapterId}`);
+}
+
+const chapters = await listChapters(module.id, canEdit);
+---
+
+<Base title={module.title} description={module.summary}>
+  <section class="container-page max-w-[60rem] pt-14 pb-24 sm:pt-20 sm:pb-32" style={`--c: ${module.color}`}>
+    <a href="/learn" class="text-small text-ink-faint no-underline hover:underline">← All modules</a>
+
+    <div class="rise mt-8 flex items-end gap-4">
+      <span class="text-[clamp(3.5rem,2.5rem+4vw,5.5rem)] leading-[0.8] font-medium tabular-nums">{moduleIndex + 1}</span>
+      <span class="module-line mb-1.5 h-1 max-w-[18rem] flex-1 rounded-full" aria-hidden="true"></span>
+      <Motif kind={module.motif} class="module-motif mb-0.5 ml-auto h-10 w-10 flex-none" />
+    </div>
+    <h1 class="rise mt-5 text-title font-medium" style="--i: 1">{module.title}</h1>
+    <p class="rise mt-4 max-w-[60ch] text-lead text-ink-soft" style="--i: 2">{module.summary}</p>
+
+    {
+      canEdit && (
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href={`/learn/${module.slug}/new`} class="btn btn-primary">
+            Add chapter
+          </a>
+          <a href={`/learn/${module.slug}/edit`} class="btn btn-quiet">
+            Edit module
+          </a>
+        </div>
+      )
+    }
+
+    <ol class="mt-12 border-t border-line" aria-label="Chapters">
+      {
+        chapters.map((chapter, i) => (
+          <li id={`chapter-${chapter.id}`} class="chapter scroll-mt-8 border-b border-line py-8">
+            <div class="flex items-start gap-4">
+              <div class="min-w-0 flex-1">
+                <h2 class="text-[1.375rem] leading-snug font-medium">
+                  <a href={`/learn/${module.slug}/${chapter.slug}`} class="text-ink no-underline hover:underline">
+                    {i + 1}. {chapter.title}
+                  </a>
+                  {!chapter.published && <span class="draft-tag ml-2 align-middle">Draft</span>}
+                </h2>
+                {chapter.excerpt && <p class="mt-2.5 max-w-[70ch] text-ink-soft">{chapter.excerpt}</p>}
+              </div>
+
+              {canEdit && (
+                <form method="post" class="flex flex-none gap-1">
+                  <input type="hidden" name="chapterId" value={chapter.id} />
+                  <button type="submit" name="direction" value="up" class="move-btn" disabled={i === 0} aria-label={`Move “${chapter.title}” up`}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m6 15 6-6 6 6" />
+                    </svg>
+                  </button>
+                  <button
+                    type="submit"
+                    name="direction"
+                    value="down"
+                    class="move-btn"
+                    disabled={i === chapters.length - 1}
+                    aria-label={`Move “${chapter.title}” down`}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                </form>
+              )}
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+
+    {
+      chapters.length === 0 && (
+        <p class="mt-8 text-ink-soft">
+          {canEdit ? 'No chapters yet. Use “Add chapter” to write the first one.' : 'Chapters for this module are on the way.'}
+        </p>
+      )
+    }
+  </section>
+</Base>
+
+<style>
+  .module-line {
+    background: var(--c);
+  }
+  .module-motif {
+    color: var(--c);
+  }
+
+  .draft-tag {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background: var(--color-paper-sunk);
+    color: var(--color-ink-soft);
+    font-size: var(--text-caption);
+    font-weight: 500;
+  }
+
+  .move-btn {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    color: var(--color-ink-soft);
+    cursor: pointer;
+  }
+  .move-btn:hover:not(:disabled) {
+    background: var(--color-paper-raised);
+    color: var(--color-ink);
+  }
+  .move-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  /* The coloured line draws in once, like on the Learn page */
+  @media (prefers-reduced-motion: no-preference) {
+    .module-line {
+      transform-origin: left;
+      animation: line-in 900ms var(--ease-in-out) 250ms both;
+    }
+    @keyframes line-in {
+      from {
+        transform: scaleX(0);
+      }
+    }
+  }
+</style>

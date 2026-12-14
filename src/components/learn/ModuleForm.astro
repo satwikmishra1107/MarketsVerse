@@ -1,0 +1,121 @@
+---
+// The add / edit module form
+import Motif from '@/components/PosterMotif.astro';
+import { MODULE_COLORS, MODULE_MOTIFS, type ModuleValues } from '@/lib/learn';
+import './writer-forms.css';
+
+interface Props {
+  values: ModuleValues;
+  errors: Record<string, string>;
+  submitLabel: string;
+  cancelHref: string;
+}
+const { values, errors, submitLabel, cancelHref } = Astro.props;
+---
+
+<form method="post" class="writer-form" style={`--c: ${values.color}`}>
+  <input type="hidden" name="intent" value="save" />
+
+  <div class="field">
+    <label for="title">Title</label>
+    <input id="title" name="title" type="text" maxlength="120" required value={values.title} aria-invalid={errors.title ? 'true' : undefined} />
+    {errors.title && <p class="error">{errors.title}</p>}
+  </div>
+
+  <div class="field">
+    <label for="summary">Short description</label>
+    <p class="hint">Two or three sentences on what readers will learn. Shown on the Learn page.</p>
+    <textarea id="summary" name="summary" rows="4" maxlength="600" required aria-invalid={errors.summary ? 'true' : undefined}>{values.summary}</textarea>
+    {errors.summary && <p class="error">{errors.summary}</p>}
+  </div>
+
+  <fieldset class="field">
+    <legend>Colour</legend>
+    <div class="flex flex-wrap gap-2.5">
+      {
+        MODULE_COLORS.map((color) => (
+          <label class="swatch" title={color.name}>
+            <input type="radio" name="color" value={color.value} checked={values.color === color.value} class="sr-only" />
+            <span style={`background: ${color.value}`} />
+            <span class="sr-only">{color.name}</span>
+          </label>
+        ))
+      }
+    </div>
+    {errors.color && <p class="error">{errors.color}</p>}
+  </fieldset>
+
+  <fieldset class="field">
+    <legend>Drawing</legend>
+    <div class="flex flex-wrap gap-2.5">
+      {
+        MODULE_MOTIFS.map((motif) => (
+          <label class="motif-choice" title={motif.name}>
+            <input type="radio" name="motif" value={motif.value} checked={values.motif === motif.value} class="sr-only" />
+            <Motif kind={motif.value} class="h-8 w-8" />
+            <span class="sr-only">{motif.name}</span>
+          </label>
+        ))
+      }
+    </div>
+    {errors.motif && <p class="error">{errors.motif}</p>}
+  </fieldset>
+
+  <div class="actions">
+    <button type="submit" class="btn btn-primary">{submitLabel}</button>
+    <a href={cancelHref} class="btn btn-quiet">Cancel</a>
+  </div>
+</form>
+
+<style>
+  .swatch {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .swatch span:not(.sr-only) {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 999px;
+  }
+  .swatch:has(input:checked) {
+    border-color: var(--color-ink);
+  }
+  .swatch:has(input:focus-visible),
+  .motif-choice:has(input:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  /* Drawings show in the colour picked above */
+  .motif-choice {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.875rem;
+    background: white;
+    color: var(--color-ink-faint);
+    cursor: pointer;
+  }
+  .motif-choice:has(input:checked) {
+    border: 2px solid var(--color-ink);
+    color: var(--c);
+  }
+</style>
+
+<script>
+  // Show the drawings in the colour picked, as soon as it's picked
+  const form = document.querySelector<HTMLFormElement>('.writer-form');
+  form?.addEventListener('change', (event) => {
+    const input = event.target as HTMLInputElement;
+    if (input.name === 'color') {
+      form.style.setProperty('--c', input.value);
+    }
+  });
+</script>

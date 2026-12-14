@@ -1,0 +1,42 @@
+---
+import Base from '@/layouts/Base.astro';
+import ModuleForm from '@/components/learn/ModuleForm.astro';
+import { requireWriter, listModules, emptyModuleValues, readModuleForm, createModule } from '@/lib/learn';
+
+export const prerender = false;
+
+const blocked = requireWriter(Astro);
+if (blocked) return blocked;
+
+// Each new module starts on the next colour, so neighbours differ
+const existing = await listModules();
+let values = emptyModuleValues(existing.length);
+let errors: Record<string, string> = {};
+let formError = '';
+
+if (Astro.request.method === 'POST') {
+  const result = readModuleForm(await Astro.request.formData());
+  values = result.values;
+  errors = result.errors;
+
+  if (Object.keys(errors).length === 0) {
+    const saved = await createModule(values, Astro.locals.user!.id);
+    if ('slug' in saved) {
+      return Astro.redirect(`/learn/${saved.slug}`);
+    }
+    formError = saved.error;
+  }
+}
+---
+
+<Base title="Add module">
+  <section class="container-page max-w-[44rem] pt-16 pb-24 sm:pt-24">
+    <a href="/learn" class="text-small text-ink-faint no-underline hover:underline">← Learn</a>
+    <h1 class="mt-4 text-title font-medium">Add module</h1>
+    <p class="mt-3 text-ink-soft">You can add chapters once the module is saved. It stays hidden from readers until one of its chapters is published.</p>
+    {formError && <p class="form-message is-error mt-8" role="alert">{formError}</p>}
+    <div class="mt-10">
+      <ModuleForm values={values} errors={errors} submitLabel="Save module" cancelHref="/learn" />
+    </div>
+  </section>
+</Base>

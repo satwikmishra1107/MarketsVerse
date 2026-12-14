@@ -1,0 +1,233 @@
+---
+import Base from '@/layouts/Base.astro';
+import Motif from '@/components/PosterMotif.astro';
+import { listModules, visibleModules, canEditLearn, MODULE_COLORS } from '@/lib/learn';
+
+export const prerender = false;
+
+const canEdit = canEditLearn(Astro.locals);
+const modules = visibleModules(await listModules(), canEdit);
+
+// The header chart: one dot per module, climbing left to right like a rising price line.
+// With only a couple of modules that looks thin, so it shows eight plain dots instead.
+let steps = modules.map((module, i) => ({ color: module.color, label: String(i + 1) }));
+if (modules.length < 3) {
+  steps = MODULE_COLORS.map((color) => ({ color: color.value, label: '' }));
+}
+
+const chartWidth = 640;
+const chartHeight = 240;
+const padX = 32;
+const top = 44;
+const bottom = 196;
+// Small ups and downs so the line looks like a real chart, not a ruler
+const wobble = [0, 16, -10, 14, -6, 12, -8, 0];
+
+const points = steps.map((step, i) => {
+  const progress = steps.length === 1 ? 0 : i / (steps.length - 1);
+  const x = padX + progress * (chartWidth - padX * 2);
+  const y = bottom - progress * (bottom - top) + (wobble[i % wobble.length] ?? 0);
+  return { x, y, progress, ...step };
+});
+
+const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+const gridLines = [top, (top + bottom) / 2, bottom];
+
+function chapterCount(count: number): string {
+  if (count === 1) {
+    return '1 chapter';
+  }
+  return `${count} chapters`;
+}
+---
+
+<Base title="Learn" description="Step-by-step modules on the stock market, the economy, crypto and more. Start at module 1 or jump to what you need.">
+  <section class="container-page pt-16 pb-24 sm:pt-24 sm:pb-32">
+    <div class="grid items-end gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-16">
+      <div>
+        <h1 class="rise text-display font-medium">Learn</h1>
+        <p class="rise mt-5 max-w-[46ch] text-lead text-ink-soft" style="--i: 1">
+          Step-by-step modules on the stock market, the economy, crypto and more. Start at module 1 and go in order, or jump straight to what you need.
+        </p>
+        {
+          canEdit && (
+            <a href="/learn/new" class="btn btn-primary rise mt-8" style="--i: 2">
+              Add module
+            </a>
+          )
+        }
+      </div>
+
+      <svg class="path-chart w-full" viewBox={`0 0 ${chartWidth} ${chartHeight}`} aria-hidden="true">
+        {gridLines.map((y) => <line x1="0" x2={chartWidth} y1={y} y2={y} class="grid-line" />)}
+        <path d={linePath} pathLength="1" class="climb" />
+        {
+          points.map((p) => (
+            <g class="step" style={`--delay: ${Math.round(p.progress * 1600)}ms; --c: ${p.color}`}>
+              <circle cx={p.x} cy={p.y} r="17" />
+              {p.label && (
+                <text x={p.x} y={p.y} dy="0.35em" text-anchor="middle">
+                  {p.label}
+                </text>
+              )}
+            </g>
+          ))
+        }
+      </svg>
+    </div>
+
+    {
+      modules.length === 0 && (
+        <p class="mt-20 max-w-[52ch] text-lead text-ink-soft sm:mt-28">
+          The first modules are being written. Check back soon, or get them in the newsletter as they come out.
+        </p>
+      )
+    }
+
+    <ol class="mt-20 grid gap-x-12 gap-y-16 sm:mt-28 sm:grid-cols-2 lg:grid-cols-3" aria-label="Modules">
+      {
+        modules.map((module, i) => (
+          <li class="module" style={`--c: ${module.color}`}>
+            <a href={`/learn/${module.slug}`} class="module-link block no-underline">
+              <div class="flex items-center gap-3">
+                <span class="text-[2.25rem] leading-none font-medium text-ink tabular-nums">{i + 1}</span>
+                <span class="module-line h-[3px] flex-1 rounded-full" aria-hidden="true" />
+                <Motif kind={module.motif} class="module-motif h-8 w-8 flex-none" />
+              </div>
+              <h2 class="module-title mt-4 text-[1.375rem] leading-snug font-medium text-ink">{module.title}</h2>
+            </a>
+            <p class="mt-1 text-small text-ink-faint">
+              {canEdit ? chapterCount(module.chapterCount) : chapterCount(module.publishedCount)}
+              {canEdit && module.publishedCount === 0 && <span class="draft-tag ml-2">Not public yet</span>}
+            </p>
+            <p class="mt-3 text-ink-soft">{module.summary}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+</Base>
+
+<style>
+  .module-link:hover .module-title {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+  }
+
+  .draft-tag {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background: var(--color-paper-sunk);
+    color: var(--color-ink-soft);
+    font-size: var(--text-caption);
+    font-weight: 500;
+  }
+
+  .module-line {
+    background: var(--c);
+  }
+  .module-motif {
+    color: var(--c);
+  }
+
+  .grid-line {
+    stroke: var(--color-line);
+    stroke-width: 1;
+    stroke-dasharray: 4 6;
+  }
+  .climb {
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .step circle {
+    fill: var(--color-paper-raised);
+    stroke: var(--c);
+    stroke-width: 3;
+  }
+  .step text {
+    fill: var(--color-ink);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* The line draws from left to right at an even speed, and each dot appears as the line reaches it */
+    .climb {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      animation: climb 1600ms linear 300ms forwards;
+    }
+    @keyframes climb {
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+
+    .step {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: step-in 420ms var(--ease-out) both;
+      animation-delay: calc(var(--delay) + 300ms);
+    }
+    @keyframes step-in {
+      from {
+        opacity: 0;
+        transform: scale(0.4);
+      }
+    }
+
+  }
+
+  /* Each module's line draws in once its card comes into view (the script below marks it).
+     Only hidden when scripts run, so the lines still show if they don't. */
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .module-line {
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 900ms var(--ease-in-out);
+      transition-delay: var(--delay, 0ms);
+    }
+    .module-motif {
+      opacity: 0;
+      transform: translateY(6px);
+      transition:
+        opacity 500ms ease,
+        transform 500ms var(--ease-out);
+      transition-delay: calc(var(--delay, 0ms) + 600ms);
+    }
+    .module[data-shown] .module-line,
+    .module[data-shown] .module-motif {
+      opacity: 1;
+      transform: none;
+    }
+  }
+</style>
+
+<script>
+  const cards = document.querySelectorAll<HTMLElement>('.module');
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      // Cards that appear together draw one after another, left to right
+      let order = 0;
+      for (const entry of entries) {
+        if (!entry.isIntersecting) {
+          continue;
+        }
+        const card = entry.target as HTMLElement;
+        card.style.setProperty('--delay', `${order * 120}ms`);
+        card.dataset.shown = '';
+        observer.unobserve(card);
+        order += 1;
+      }
+    },
+    // Start once a card's top edge is a little way up the screen, however tall the card is
+    { rootMargin: '0px 0px -12% 0px' },
+  );
+
+  cards.forEach((card) => observer.observe(card));
+</script>

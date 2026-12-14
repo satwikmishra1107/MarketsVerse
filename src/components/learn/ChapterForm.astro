@@ -1,0 +1,342 @@
+---
+// The chapter writing box: write or paste the text, paste images straight in, preview, save
+import './writer-forms.css';
+import '@/styles/prose.css';
+
+interface Props {
+  markdown: string;
+  submitLabel: string;
+  cancelHref: string;
+}
+const { markdown, submitLabel, cancelHref } = Astro.props;
+---
+
+<form method="post" class="writer-form" data-editor>
+  <input type="hidden" name="intent" value="save" />
+
+  <div class="editor">
+    <div class="editor-bar">
+      <div class="flex" role="tablist" aria-label="Writing box">
+        <button type="button" role="tab" class="tab" aria-selected="true" data-tab="write">Write</button>
+        <button type="button" role="tab" class="tab" aria-selected="false" data-tab="preview">Preview</button>
+      </div>
+      <button type="button" class="open-file" data-open-file>Open .md file</button>
+      <input type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden data-file-input />
+    </div>
+
+    <label for="markdown" class="sr-only">Chapter text</label>
+    <textarea
+      id="markdown"
+      name="markdown"
+      rows="22"
+      spellcheck="true"
+      placeholder={'# The chapter title\n\nStart writing here…'}
+      aria-describedby="editor-help"
+      data-textarea>{markdown}</textarea>
+    <div class="preview" hidden data-preview>
+      <h1 class="preview-title" data-preview-title></h1>
+      <div class="prose" data-preview-body></div>
+    </div>
+  </div>
+
+  <div id="editor-help" class="help">
+    <p><strong>Title:</strong> put it on the first line, after a # and a space. For example: <code># The Chart Types</code></p>
+    <p><strong>Pictures:</strong> copy a picture and paste it where you want it in the text, for example after a section. You can also drag one in.</p>
+    <p><strong>Formatting:</strong> <code>## Section heading</code> · <code>**bold**</code> · <code>- list item</code>. Check <strong>Preview</strong> to see how it will look.</p>
+  </div>
+
+  <p class="error" role="alert" hidden data-editor-error></p>
+
+  <div class="actions">
+    <button type="submit" class="btn btn-primary" data-save>{submitLabel}</button>
+    <a href={cancelHref} class="btn btn-quiet">Cancel</a>
+  </div>
+</form>
+
+<style>
+  .editor {
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
+    background: white;
+  }
+  .editor:focus-within {
+    border-color: var(--color-ink-faint);
+  }
+
+  .editor-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.4rem 0.4rem 0;
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-paper-raised);
+  }
+  .tab {
+    padding: 0.55rem 1rem;
+    border: 1px solid transparent;
+    border-bottom: 0;
+    border-radius: 0.6rem 0.6rem 0 0;
+    margin-bottom: -1px;
+    color: var(--color-ink-soft);
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .tab[aria-selected='true'] {
+    border-color: var(--color-line);
+    background: white;
+    color: var(--color-ink);
+  }
+  .open-file {
+    margin-bottom: 0.4rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    color: var(--color-accent);
+    font-size: var(--text-small);
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .open-file:hover {
+    background: var(--color-paper-sunk);
+  }
+
+  /* The writing box fills the frame, so it drops the usual field border */
+  .writer-form .editor textarea {
+    display: block;
+    min-height: 26rem;
+    padding: 1rem 1.1rem;
+    border: 0;
+    border-radius: 0;
+    font-family: ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+    font-size: 0.9375rem;
+    line-height: 1.65;
+  }
+  .writer-form .editor textarea:focus {
+    outline: none;
+  }
+  .writer-form .editor textarea[hidden] {
+    display: none;
+  }
+  /* While a picture is dragged over the box */
+  .editor[data-dragging] textarea {
+    background: var(--color-paper-raised);
+  }
+
+  .preview {
+    min-height: 26rem;
+    padding: 1.5rem 1.25rem 2rem;
+  }
+  .preview-title {
+    margin-bottom: 1.5rem;
+    color: var(--color-ink);
+    font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+
+  .help {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-top: -0.75rem;
+    color: var(--color-ink-soft);
+    font-size: var(--text-small);
+  }
+  .help strong {
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+  code {
+    padding: 0.05rem 0.3rem;
+    border-radius: 0.3rem;
+    background: var(--color-paper-sunk);
+    font-size: 0.875em;
+  }
+</style>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('[data-editor]');
+  const textarea = form?.querySelector<HTMLTextAreaElement>('[data-textarea]');
+  const editor = form?.querySelector<HTMLElement>('.editor');
+  const preview = form?.querySelector<HTMLElement>('[data-preview]');
+  const previewTitle = form?.querySelector<HTMLElement>('[data-preview-title]');
+  const previewBody = form?.querySelector<HTMLElement>('[data-preview-body]');
+  const errorBox = form?.querySelector<HTMLElement>('[data-editor-error]');
+  const saveButton = form?.querySelector<HTMLButtonElement>('[data-save]');
+  const fileInput = form?.querySelector<HTMLInputElement>('[data-file-input]');
+  const tabs = form?.querySelectorAll<HTMLButtonElement>('[data-tab]') ?? [];
+
+  if (form && textarea && editor && preview && previewTitle && previewBody && errorBox && saveButton && fileInput) {
+    const saveLabel = saveButton.textContent ?? 'Save';
+    let uploading = 0;
+    let uploadCount = 0;
+    let changed = false;
+    let submitting = false;
+
+    function showError(message: string) {
+      errorBox!.textContent = message;
+      errorBox!.hidden = message === '';
+    }
+
+    // The save button waits while pictures are still uploading
+    function updateSaveButton() {
+      saveButton!.disabled = uploading > 0;
+      if (uploading > 0) {
+        saveButton!.textContent = 'Uploading picture…';
+      } else {
+        saveButton!.textContent = saveLabel;
+      }
+    }
+
+    // Puts text where the cursor is, on its own lines so a picture gets its own block
+    function insertOnOwnLines(text: string) {
+      const box = textarea!;
+      const start = box.selectionStart;
+      const before = box.value.slice(0, start);
+      let prefix = '';
+      if (before.length > 0 && !before.endsWith('\n\n')) {
+        prefix = before.endsWith('\n') ? '\n' : '\n\n';
+      }
+      box.setRangeText(`${prefix}${text}\n\n`, start, box.selectionEnd, 'end');
+      changed = true;
+    }
+
+    // Swaps the "Uploading…" line for the finished one, wherever it has moved to since
+    function replaceText(oldText: string, newText: string) {
+      const box = textarea!;
+      const at = box.value.indexOf(oldText);
+      if (at === -1) {
+        return;
+      }
+      box.setRangeText(newText, at, at + oldText.length, 'preserve');
+    }
+
+    async function uploadImage(file: File) {
+      uploadCount += 1;
+      const placeholder = `![Uploading picture ${uploadCount}…]()`;
+      insertOnOwnLines(placeholder);
+      uploading += 1;
+      updateSaveButton();
+
+      try {
+        const body = new FormData();
+        body.append('image', file);
+        const response = await fetch('/api/learn/images', { method: 'POST', body });
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error ?? 'The picture couldn’t be uploaded.');
+        }
+        replaceText(placeholder, `![image](${result.url})`);
+        showError('');
+      } catch (error) {
+        replaceText(`${placeholder}\n\n`, '');
+        replaceText(placeholder, '');
+        let message = 'The picture couldn’t be uploaded. Check your connection and try again.';
+        if (error instanceof Error && error.message) {
+          message = error.message;
+        }
+        showError(message);
+      } finally {
+        uploading -= 1;
+        updateSaveButton();
+      }
+    }
+
+    function imagesIn(files: FileList | undefined | null): File[] {
+      return Array.from(files ?? []).filter((file) => file.type.startsWith('image/'));
+    }
+
+    // Pasting a picture uploads it. Pasting text works as normal.
+    textarea.addEventListener('paste', (event) => {
+      const images = imagesIn(event.clipboardData?.files);
+      if (images.length === 0) {
+        return;
+      }
+      event.preventDefault();
+      images.forEach(uploadImage);
+    });
+
+    // Dragging a picture in uploads it too
+    textarea.addEventListener('dragover', (event) => {
+      if (event.dataTransfer?.types.includes('Files')) {
+        event.preventDefault();
+        editor.dataset.dragging = '';
+      }
+    });
+    textarea.addEventListener('dragleave', () => {
+      delete editor.dataset.dragging;
+    });
+    textarea.addEventListener('drop', (event) => {
+      delete editor.dataset.dragging;
+      const images = imagesIn(event.dataTransfer?.files);
+      if (images.length === 0) {
+        return;
+      }
+      event.preventDefault();
+      textarea.focus();
+      images.forEach(uploadImage);
+    });
+
+    textarea.addEventListener('input', () => {
+      changed = true;
+    });
+
+    // Write / Preview tabs
+    async function showTab(name: string) {
+      tabs.forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.tab === name)));
+      const previewing = name === 'preview';
+      textarea!.hidden = previewing;
+      preview!.hidden = !previewing;
+      if (!previewing) {
+        textarea!.focus();
+        return;
+      }
+
+      previewTitle!.textContent = '';
+      previewBody!.textContent = 'Loading preview…';
+      try {
+        const body = new FormData();
+        body.append('markdown', textarea!.value);
+        const response = await fetch('/api/learn/preview', { method: 'POST', body });
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error);
+        }
+        previewTitle!.textContent = result.title || 'No title yet: add a # line at the top';
+        // Made safe on the server, the same way the real chapter page is
+        previewBody!.innerHTML = result.html;
+      } catch {
+        previewBody!.textContent = 'The preview couldn’t load. Check your connection and try again.';
+      }
+    }
+    tabs.forEach((tab) => tab.addEventListener('click', () => showTab(tab.dataset.tab ?? 'write')));
+
+    // Open .md file: fills the box with the file's text
+    form.querySelector('[data-open-file]')?.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      fileInput.value = '';
+      if (!file) {
+        return;
+      }
+      if (textarea.value.trim() && !window.confirm('Replace what’s in the box with this file?')) {
+        return;
+      }
+      textarea.value = await file.text();
+      changed = true;
+      showTab('write');
+    });
+
+    // Warn before leaving with unsaved work
+    form.addEventListener('submit', () => {
+      submitting = true;
+    });
+    window.addEventListener('beforeunload', (event) => {
+      if (changed && !submitting) {
+        event.preventDefault();
+      }
+    });
+  }
+</script>

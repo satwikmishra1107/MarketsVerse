@@ -1,0 +1,87 @@
+/* Forms writers use to add and change modules and chapters */
+
+.writer-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.writer-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.writer-form .field > label,
+.writer-form .field > legend {
+  font-weight: 500;
+}
+.writer-form .field > legend {
+  margin-bottom: 0.4rem;
+}
+
+.writer-form .hint {
+  margin-top: -0.2rem;
+  font-size: var(--text-small);
+  color: var(--color-ink-faint);
+}
+
+.writer-form input[type='text'],
+.writer-form textarea {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.875rem;
+  background: white;
+  color: var(--color-ink);
+  font-weight: 400;
+}
+.writer-form textarea {
+  resize: vertical;
+}
+.writer-form input[type='text']:focus,
+.writer-form textarea:focus {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 0;
+  border-color: transparent;
+}
+.writer-form [aria-invalid='true'] {
+  border-color: oklch(0.55 0.16 25);
+}
+
+.writer-form .error {
+  font-size: var(--text-small);
+  color: oklch(0.5 0.15 25);
+}
+
+.writer-form .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.form-message {
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  font-size: var(--text-small);
+}
+.form-message.is-error {
+  background: oklch(0.95 0.03 25);
+  color: oklch(0.45 0.14 25);
+}
+.form-message.is-note {
+  background: var(--color-paper-sunk);
+  color: var(--color-ink-soft);
+}
+
+.btn-danger {
+  border: 1px solid oklch(0.85 0.06 25);
+  color: oklch(0.5 0.15 25);
+  background: transparent;
+}
+.btn-danger:hover {
+  background: oklch(0.96 0.025 25);
+}

@@ -1,0 +1,81 @@
+---
+import Base from '@/layouts/Base.astro';
+import ModuleForm from '@/components/learn/ModuleForm.astro';
+import { requireWriter, getModule, readModuleForm, updateModule, deleteModule, type ModuleValues } from '@/lib/learn';
+
+export const prerender = false;
+
+const blocked = requireWriter(Astro);
+if (blocked) return blocked;
+
+const module = await getModule(Astro.params.module ?? '');
+if (!module) {
+  return new Response(null, { status: 404 });
+}
+
+let values: ModuleValues = { title: module.title, summary: module.summary, color: module.color, motif: module.motif };
+let errors: Record<string, string> = {};
+let formError = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+
+  if (form.get('intent') === 'delete') {
+    const deleted = await deleteModule(module.id);
+    if (deleted) {
+      return Astro.redirect('/learn');
+    }
+    formError = 'Delete this module’s chapters first. Only an empty module can be deleted.';
+  } else {
+    const result = readModuleForm(form);
+    values = result.values;
+    errors = result.errors;
+    if (Object.keys(errors).length === 0) {
+      await updateModule(module.id, values);
+      return Astro.redirect(`/learn/${module.slug}`);
+    }
+  }
+}
+
+const backHref = `/learn/${module.slug}`;
+---
+
+<Base title={`Edit ${module.title}`}>
+  <section class="container-page max-w-[44rem] pt-16 pb-24 sm:pt-24">
+    <a href={backHref} class="text-small text-ink-faint no-underline hover:underline">← {module.title}</a>
+    <h1 class="mt-4 text-title font-medium">Edit module</h1>
+    <p class="mt-3 text-ink-soft">The module’s address stays <code>/learn/{module.slug}</code> even if you change the title, so links to it keep working.</p>
+    {formError && <p class="form-message is-error mt-8" role="alert">{formError}</p>}
+    <div class="mt-10">
+      <ModuleForm values={values} errors={errors} submitLabel="Save changes" cancelHref={backHref} />
+    </div>
+
+    <form method="post" class="mt-16 border-t border-line pt-8" data-confirm="Delete this module? This can’t be undone.">
+      <input type="hidden" name="intent" value="delete" />
+      <h2 class="text-[1.125rem] font-medium">Delete module</h2>
+      {
+        module.chapterCount > 0 ? (
+          <p class="mt-2 text-small text-ink-soft">This module has chapters, so it can’t be deleted. Delete its chapters first.</p>
+        ) : (
+          <>
+            <p class="mt-2 text-small text-ink-soft">The module has no chapters, so nothing else is lost.</p>
+            <button type="submit" class="btn btn-danger mt-4">
+              Delete module
+            </button>
+          </>
+        )
+      }
+    </form>
+  </section>
+</Base>
+
+<script>
+  // Ask before deleting
+  document.querySelectorAll<HTMLFormElement>('form[data-confirm]').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+      if (!window.confirm(form.dataset.confirm)) {
+        event.preventDefault();
+      }
+    });
+  });
+</script>

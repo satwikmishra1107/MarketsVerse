@@ -1,0 +1,156 @@
+---
+import Base from '@/layouts/Base.astro';
+import '@/styles/prose.css';
+import { listModules, visibleModules, canEditLearn, listChapters, getChapter, setChapterPublished } from '@/lib/learn';
+
+export const prerender = false;
+
+const canEdit = canEditLearn(Astro.locals);
+const modules = visibleModules(await listModules(), canEdit);
+const moduleIndex = modules.findIndex((module) => module.slug === Astro.params.module);
+if (moduleIndex === -1) {
+  return new Response(null, { status: 404 });
+}
+const module = modules[moduleIndex];
+
+const chapter = await getChapter(module.id, Astro.params.chapter ?? '');
+// Drafts are only for writers
+if (!chapter || (!chapter.published && !canEdit)) {
+  return new Response(null, { status: 404 });
+}
+
+const chapterHref = `/learn/${module.slug}/${chapter.slug}`;
+
+// Writers publish and unpublish from here
+if (Astro.request.method === 'POST' && canEdit) {
+  const form = await Astro.request.formData();
+  const intent = form.get('intent');
+  if (intent === 'publish' || intent === 'unpublish') {
+    await setChapterPublished(chapter.id, intent === 'publish');
+  }
+  return Astro.redirect(chapterHref);
+}
+
+// Number and neighbours among the chapters this person can see
+const chapters = await listChapters(module.id, canEdit);
+const index = chapters.findIndex((item) => item.id === chapter.id);
+const previous = chapters[index - 1];
+const next = chapters[index + 1];
+const moduleHref = `/learn/${module.slug}`;
+
+// After saving: a note, and any image lines that had no matching image
+const justSaved = Astro.url.searchParams.get('saved') === '1';
+let missingImages: string[] = [];
+const missing = Astro.url.searchParams.get('missing');
+if (canEdit && missing) {
+  missingImages = missing.split('|').filter(Boolean);
+}
+---
+
+<Base title={`${chapter.title} · ${module.title}`} description={chapter.excerpt}>
+  <article class="container-page pt-14 pb-24 sm:pt-20 sm:pb-32" style={`--c: ${module.color}`}>
+    <a href={moduleHref} class="module-label text-small font-medium text-ink no-underline">Module {moduleIndex + 1}. {module.title}</a>
+
+    <header class="mt-6 flex flex-col gap-4 border-b border-line pb-6 md:flex-row md:items-end md:justify-between">
+      <h1 class="text-[clamp(1.75rem,1.4rem+1.4vw,2.5rem)] leading-tight font-medium tracking-[-0.02em]">{index + 1}. {chapter.title}</h1>
+      <nav class="chapter-nav flex flex-none gap-5 text-small" aria-label="Chapters">
+        {previous && <a href={`${moduleHref}/${previous.slug}`}>← Previous</a>}
+        <a href={moduleHref}>Chapters</a>
+        {next && <a href={`${moduleHref}/${next.slug}`}>Next →</a>}
+      </nav>
+    </header>
+
+    {
+      canEdit && (
+        <div class="writer-bar mt-6 flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
+          <p class="mr-auto text-small text-ink-soft">
+            {chapter.published ? 'Published. Everyone can read this chapter.' : 'Draft. Only writers and admins can see this chapter.'}
+            {justSaved && ' Saved.'}
+          </p>
+          <a href={`${chapterHref}/edit`} class="btn btn-quiet min-h-0 py-2 text-[0.9375rem]">
+            Edit
+          </a>
+          <form method="post">
+            <input type="hidden" name="intent" value={chapter.published ? 'unpublish' : 'publish'} />
+            <button type="submit" class:list={['btn min-h-0 py-2 text-[0.9375rem]', chapter.published ? 'btn-quiet' : 'btn-primary']}>
+              {chapter.published ? 'Unpublish' : 'Publish'}
+            </button>
+          </form>
+        </div>
+      )
+    }
+    {
+      missingImages.length > 0 && (
+        <div class="missing mt-4 rounded-2xl px-4 py-3 text-small" role="alert">
+          <p class="font-medium">Some pictures couldn’t be shown, so they’re left out:</p>
+          <ul class="mt-1 list-disc pl-5">
+            {missingImages.map((name) => (
+              <li>
+                <code>{name}</code>
+              </li>
+            ))}
+          </ul>
+          <p class="mt-1">Pictures from other websites can’t be shown. Edit the chapter, delete these lines, and paste the pictures in instead.</p>
+        </div>
+      )
+    }
+
+    <div class="prose mx-auto mt-12 max-w-[42rem]" set:html={chapter.bodyHtml} />
+
+    <nav class="chapter-nav mx-auto mt-16 flex max-w-[42rem] justify-between gap-4 border-t border-line pt-6" aria-label="More chapters">
+      {
+        previous ? (
+          <a href={`${moduleHref}/${previous.slug}`} class="max-w-[48%]">
+            <span class="block text-caption text-ink-faint">Previous</span>
+            {index}. {previous.title}
+          </a>
+        ) : (
+          <span />
+        )
+      }
+      {
+        next ? (
+          <a href={`${moduleHref}/${next.slug}`} class="max-w-[48%] text-right">
+            <span class="block text-caption text-ink-faint">Next</span>
+            {index + 2}. {next.title}
+          </a>
+        ) : (
+          <a href={moduleHref} class="text-right">
+            <span class="block text-caption text-ink-faint">End of module</span>
+            Back to chapters
+          </a>
+        )
+      }
+    </nav>
+  </article>
+</Base>
+
+<style>
+  /* The module's colour as a thick underline, like a tab */
+  .module-label {
+    display: inline-block;
+    padding-bottom: 0.4rem;
+    border-bottom: 3px solid var(--c);
+  }
+  .module-label:hover {
+    color: var(--color-ink-soft);
+  }
+
+  .chapter-nav a {
+    color: var(--color-accent);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .chapter-nav a:hover {
+    color: var(--color-accent-strong);
+    text-decoration: underline;
+  }
+
+  .writer-bar {
+    background: var(--color-paper-sunk);
+  }
+  .missing {
+    background: oklch(0.95 0.03 70);
+    color: oklch(0.42 0.09 60);
+  }
+</style>

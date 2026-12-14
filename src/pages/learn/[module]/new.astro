@@ -1,0 +1,51 @@
+---
+import Base from '@/layouts/Base.astro';
+import ChapterForm from '@/components/learn/ChapterForm.astro';
+import { requireWriter, getModule, createChapter } from '@/lib/learn';
+
+export const prerender = false;
+
+const blocked = requireWriter(Astro);
+if (blocked) return blocked;
+
+const module = await getModule(Astro.params.module ?? '');
+if (!module) {
+  return new Response(null, { status: 404 });
+}
+
+let markdown = '';
+let formError = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  markdown = String(form.get('markdown') ?? '');
+
+  if (!markdown.trim()) {
+    formError = 'Write or paste the chapter first.';
+  } else {
+    const saved = await createChapter(module.id, markdown, Astro.locals.user!.id);
+    if (saved.slug) {
+      const next = new URLSearchParams({ saved: '1' });
+      if (saved.missingImages.length > 0) {
+        next.set('missing', saved.missingImages.join('|'));
+      }
+      return Astro.redirect(`/learn/${module.slug}/${saved.slug}?${next}`);
+    }
+    formError = saved.error ?? 'Something went wrong. Try again.';
+  }
+}
+
+const backHref = `/learn/${module.slug}`;
+---
+
+<Base title={`Add chapter · ${module.title}`}>
+  <section class="container-page max-w-[52rem] pt-16 pb-24 sm:pt-24">
+    <a href={backHref} class="text-small text-ink-faint no-underline hover:underline">← {module.title}</a>
+    <h1 class="mt-4 text-title font-medium">Add chapter</h1>
+    <p class="mt-3 text-ink-soft">It’s saved as a draft at the end of the module. You’ll see it exactly as readers will, and can publish it from there.</p>
+    {formError && <p class="form-message is-error mt-8" role="alert">{formError}</p>}
+    <div class="mt-10">
+      <ChapterForm markdown={markdown} submitLabel="Save draft" cancelHref={backHref} />
+    </div>
+  </section>
+</Base>
