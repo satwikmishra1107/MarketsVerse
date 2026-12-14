@@ -6,19 +6,28 @@ import SiteFooter from '@/components/SiteFooter.astro';
 interface Props {
   title?: string;
   description?: string;
+  // Shrinks or grows the whole page, e.g. 0.9 for 90%. The site is sized in rem, so this scales everything.
+  scale?: number;
 }
 
 const {
   title,
+  scale,
   description = 'MarketsVerse is a community for anyone in India who wants to understand money: the stock market, the economy and crypto, explained calmly and without the hard sell.',
 } = Astro.props;
 
 const fullTitle = title ? `${title} · MarketsVerse` : 'MarketsVerse';
 const canonical = new URL(Astro.url.pathname, Astro.site);
+
+// The site's normal size is 90% (set in global.css); a page's scale is applied on top of that
+let htmlStyle: string | undefined;
+if (scale) {
+  htmlStyle = `font-size: ${90 * scale}%`;
+}
 ---
 
 <!doctype html>
-<html lang="en-IN">
+<html lang="en-IN" style={htmlStyle}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
