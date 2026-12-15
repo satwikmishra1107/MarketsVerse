@@ -1,0 +1,84 @@
+---
+// Where the host's "Confirm I'll be there" email button leads. Confirming takes a button press
+// on this page rather than just opening the link, because email apps open links on their own to scan them.
+import Base from '@/layouts/Base.astro';
+import { cancelNoShows, getWebinarByToken, confirmHost, formatWhen, CANCEL_MINUTES_BEFORE } from '@/lib/webinars';
+
+export const prerender = false;
+
+await cancelNoShows();
+const token = Astro.url.searchParams.get('token') ?? '';
+let webinar = await getWebinarByToken(token);
+
+let justConfirmed = false;
+if (webinar && Astro.request.method === 'POST') {
+  justConfirmed = await confirmHost(token);
+  webinar = await getWebinarByToken(token);
+}
+
+let state: 'missing' | 'confirmed' | 'open' | 'cancelled' | 'not-approved' = 'missing';
+if (webinar) {
+  if (webinar.hostConfirmedAt) {
+    state = 'confirmed';
+  } else if (webinar.status === 'cancelled') {
+    state = 'cancelled';
+  } else if (webinar.status !== 'approved') {
+    state = 'not-approved';
+  } else {
+    state = 'open';
+  }
+}
+---
+
+<Base title="Confirm your webinar">
+  <section class="container-page max-w-[40rem] pt-16 pb-24 sm:pt-24">
+    {
+      state === 'missing' && (
+        <>
+          <h1 class="text-title font-medium">This link doesn't work</h1>
+          <p class="mt-4 text-ink-soft">Use the button in the latest email we sent you. If it still doesn't work, reply to that email.</p>
+        </>
+      )
+    }
+
+    {
+      webinar && state !== 'missing' && (
+        <>
+          <p class="text-ink-soft">
+            {formatWhen(webinar).weekday}, {formatWhen(webinar).day} {formatWhen(webinar).month} · {formatWhen(webinar).time}
+          </p>
+          <h1 class="mt-3 text-title font-medium">{webinar.title}</h1>
+
+          {state === 'open' && (
+            <form method="post" class="mt-8">
+              <p class="text-ink-soft">
+                Confirm you'll be there and the {webinar.enrolled} {webinar.enrolled === 1 ? 'person' : 'people'} who saved a seat will get the Meet link 30 minutes before the start. If you don't confirm by {CANCEL_MINUTES_BEFORE} minutes before the start, the webinar is cancelled.
+              </p>
+              <button type="submit" class="btn btn-primary mt-6">
+                Confirm I'll be there
+              </button>
+            </form>
+          )}
+
+          {state === 'confirmed' && (
+            <p class="mt-8 rounded-xl bg-accent-wash px-4 py-3 text-accent-strong">
+              {justConfirmed ? 'Thank you, you’re confirmed.' : 'You’ve already confirmed.'} Attendees will see the Meet link on the webinar page 30 minutes before the start.
+            </p>
+          )}
+
+          {state === 'cancelled' && (
+            <p class="mt-8 rounded-xl bg-paper-sunk px-4 py-3 text-ink-soft">
+              This webinar has been cancelled, so it can't be confirmed any more.
+            </p>
+          )}
+
+          {state === 'not-approved' && <p class="mt-8 rounded-xl bg-paper-sunk px-4 py-3 text-ink-soft">This webinar hasn't been approved, so there's nothing to confirm.</p>}
+
+          <a href={`/webinars/${webinar.slug}`} class="arrow-link mt-8">
+            Open the webinar page
+          </a>
+        </>
+      )
+    }
+  </section>
+</Base>

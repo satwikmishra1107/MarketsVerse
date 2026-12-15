@@ -1,19 +1,52 @@
 ---
-import { Image } from 'astro:assets';
 import Base from '@/layouts/Base.astro';
 import HostAvatar from '@/components/HostAvatar.astro';
-import { webinars, isPast, formatWhen, calendarUrl, seatUrl, type Webinar } from '@/data/webinars';
+import WebinarActions from '@/components/WebinarActions.astro';
+import { cancelNoShows, getWebinarBySlug, isOpenForSeats, isSignedUp, saveSeat, giveUpSeat, hasStarted, formatWhen, calendarUrl } from '@/lib/webinars';
 
-export function getStaticPaths() {
-  return webinars.map((webinar) => ({ params: { slug: webinar.slug }, props: { webinar } }));
+export const prerender = false;
+
+await cancelNoShows();
+const w = await getWebinarBySlug(Astro.params.slug ?? '');
+if (!w) {
+  return new Response(null, { status: 404 });
 }
 
-const { webinar: w } = Astro.props as { webinar: Webinar };
+const user = Astro.locals.user;
+const isHost = user?.id === w.educatorId;
+const isAdmin = Astro.locals.roles.includes('admin');
+
+// Webinars waiting for review (or rejected) are only visible to their host and the admins
+const isPublic = w.status === 'approved' || w.status === 'cancelled';
+if (!isPublic && !isHost && !isAdmin) {
+  return new Response(null, { status: 404 });
+}
+
+if (Astro.request.method === 'POST') {
+  if (!user) {
+    return Astro.redirect(`/signin?next=${encodeURIComponent(Astro.url.pathname)}`);
+  }
+  const intent = (await Astro.request.formData()).get('intent');
+  if (intent === 'seat' && isOpenForSeats(w)) {
+    await saveSeat(w.id, user.id);
+  }
+  if (intent === 'leave' && !hasStarted(w)) {
+    await giveUpSeat(w.id, user.id);
+  }
+  // Reload with a normal GET, so refreshing doesn't send the form again
+  return Astro.redirect(Astro.url.pathname);
+}
+
+let signedUp = false;
+if (user) {
+  signedUp = await isSignedUp(w.id, user.id);
+}
+
 const when = formatWhen(w);
-const past = isPast(w);
 const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
-const about = w.about ?? [w.summary];
-const bannerPhoto = w.host.cutout ?? w.host.photo;
+const calendarHref = calendarUrl(w, pageUrl);
+const about = w.about.length > 0 ? w.about : [w.summary];
+const actionProps = { webinar: w, signedIn: Boolean(user), signedUp, isHost, calendarHref };
 ---
 
 <Base title={w.title} description={w.summary}>
@@ -41,31 +74,16 @@ const bannerPhoto = w.host.cutout ?? w.host.photo;
           <span>{w.enrolled} enrolled</span>
         </p>
 
-        {
-          past ? (
-            <p class="mt-8 inline-block rounded-xl bg-paper-sunk px-4 py-3 text-small text-ink-soft">This session has ended.</p>
-          ) : (
-            <div class="mt-8 flex flex-wrap gap-3">
-              <a href={seatUrl(w)} class="btn btn-primary">
-                Save my seat
-              </a>
-              <a href={calendarUrl(w, pageUrl)} class="btn btn-quiet" target="_blank" rel="noopener">
-                Add to calendar
-              </a>
-            </div>
-          )
-        }
+        <div class="mt-8">
+          <WebinarActions {...actionProps} />
+        </div>
       </div>
 
       {
-        bannerPhoto && (
+        w.host.photoUrl && (
           <div class="relative hidden self-stretch lg:col-span-5 lg:block" aria-hidden="true">
             <div class="stripes absolute inset-y-0 right-0 left-6" />
-            {w.host.cutout ? (
-              <Image src={bannerPhoto} alt="" width={720} loading="eager" class="absolute bottom-0 left-1/2 h-[94%] w-auto max-w-none -translate-x-1/2" />
-            ) : (
-              <Image src={bannerPhoto} alt="" width={560} loading="eager" class="arch absolute bottom-0 left-1/2 h-[88%] w-auto -translate-x-1/2 object-cover" />
-            )}
+            <img src={w.host.photoUrl} alt="" loading="eager" class="arch absolute bottom-0 left-1/2 h-[88%] w-auto -translate-x-1/2 object-cover" />
           </div>
         )
       }
@@ -103,7 +121,6 @@ const bannerPhoto = w.host.cutout ?? w.host.photo;
             <p class="mt-1 text-small text-ink-soft">{w.host.role}</p>
           </div>
         </div>
-        {w.host.bio && <p class="mt-5 max-w-[62ch] text-ink-soft">{w.host.bio}</p>}
 
         <p class="mt-14 border-t border-line pt-6 text-caption text-ink-faint">
           This session is for learning only and is not investment advice. Hosts don't give stock tips or recommendations.
@@ -124,22 +141,16 @@ const bannerPhoto = w.host.cutout ?? w.host.photo;
             </div>
             <div>
               <dt class="text-caption text-ink-faint">Enrolled</dt>
-              <dd class="mt-1">{w.enrolled} people have saved a seat</dd>
+              <dd class="mt-1">{w.enrolled} {w.enrolled === 1 ? 'person has' : 'people have'} saved a seat</dd>
             </div>
           </dl>
 
+          <div class="mt-8">
+            <WebinarActions {...actionProps} stacked />
+          </div>
           {
-            past ? (
-              <p class="mt-8 rounded-xl bg-paper-sunk px-4 py-3 text-center text-small text-ink-soft">This session has ended.</p>
-            ) : (
-              <>
-                <a href={seatUrl(w)} class="btn btn-primary mt-8 w-full">
-                  Save my seat
-                </a>
-                <p class="mt-3 text-center text-caption text-ink-faint">
-                  Sign in with Google to register. We'll email you the Meet link and a reminder an hour before.
-                </p>
-              </>
+            !user && isOpenForSeats(w) && (
+              <p class="mt-3 text-center text-caption text-ink-faint">Sign in with Google to register. We'll email you the Meet link and a reminder.</p>
             )
           }
         </div>
@@ -160,7 +171,7 @@ const bannerPhoto = w.host.cutout ?? w.host.photo;
     mask-image: linear-gradient(to top, black 30%, transparent 95%);
   }
 
-  /* Used when a host has no background-removed photo */
+  /* The host's photo in an arch shape */
   .arch {
     aspect-ratio: 3 / 4;
     border-radius: 999px 999px 0 0;

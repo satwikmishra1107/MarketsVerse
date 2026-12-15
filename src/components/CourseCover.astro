@@ -1,0 +1,33 @@
+---
+// Drawn cover for a course: the topic's drawing on a soft brand colour. The title sits next to it in the page, so it isn't repeated here.
+import Motif from './PosterMotif.astro';
+import type { Course } from '@/data/courses';
+
+interface Props {
+  course: Course;
+  class?: string;
+}
+const { course, class: className } = Astro.props;
+---
+
+<div class:list={['cover', className]} style={`background:${course.cover.bg};color:${course.cover.fg}`} aria-hidden="true">
+  <div class="flex h-full flex-col justify-between p-[6%]">
+    <div class="flex items-center justify-between gap-3">
+      <span class="label font-medium">{course.topic}</span>
+      <span class="label opacity-75">{course.format}</span>
+    </div>
+    <Motif kind={course.cover.motif} class="h-[52%] w-auto self-end opacity-90" />
+  </div>
+</div>
+
+<style>
+  .cover {
+    container-type: inline-size;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+  }
+  .label {
+    font-size: max(0.8125rem, 4.4cqi);
+    white-space: nowrap;
+  }
+</style>

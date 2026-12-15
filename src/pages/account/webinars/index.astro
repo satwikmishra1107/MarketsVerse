@@ -1,0 +1,207 @@
+---
+import Base from '@/layouts/Base.astro';
+import { cancelNoShows, listForEducator, listSeatsForUser, cancelByHost, canEdit, canCancel, hasEnded, formatWhen, type Webinar } from '@/lib/webinars';
+
+export const prerender = false;
+
+// Everyone sees the webinars they saved a seat in; educators also see the ones they host
+const me = Astro.locals.user;
+if (!me) {
+  return Astro.redirect('/signin?next=/account/webinars');
+}
+const isEducator = Astro.locals.roles.includes('educator');
+
+// cancelByHost only touches the host's own webinars
+if (Astro.request.method === 'POST' && isEducator) {
+  const form = await Astro.request.formData();
+  const id = Number(form.get('id'));
+  if (form.get('intent') === 'cancel' && Number.isInteger(id)) {
+    await cancelByHost(id, me.id);
+  }
+  // Reload with a normal GET, so refreshing doesn't send the form again
+  return Astro.redirect('/account/webinars');
+}
+
+await cancelNoShows();
+const attending = await listSeatsForUser(me.id);
+let webinars: Webinar[] = [];
+if (isEducator) {
+  webinars = await listForEducator(me.id);
+}
+const justSent = Astro.url.searchParams.has('sent');
+
+// Where a webinar you saved a seat in stands
+function seatStatusOf(webinar: Webinar): string {
+  if (webinar.status === 'cancelled') {
+    return 'Cancelled';
+  }
+  if (hasEnded(webinar)) {
+    return 'Finished';
+  }
+  return 'Seat saved';
+}
+
+// What each webinar's status means for the host
+function statusOf(webinar: Webinar): { text: string; tone: 'waiting' | 'good' | 'bad' | 'quiet' } {
+  if (webinar.status === 'pending') {
+    return { text: 'Waiting for review', tone: 'waiting' };
+  }
+  if (webinar.status === 'rejected') {
+    return { text: 'Not approved', tone: 'bad' };
+  }
+  if (webinar.status === 'cancelled') {
+    if (webinar.cancelReason === 'no_confirmation') {
+      return { text: 'Cancelled: not confirmed in time', tone: 'bad' };
+    }
+    return { text: 'Cancelled by you', tone: 'quiet' };
+  }
+  if (hasEnded(webinar)) {
+    return { text: 'Finished', tone: 'quiet' };
+  }
+  if (webinar.hostConfirmedAt) {
+    return { text: 'Approved · you confirmed', tone: 'good' };
+  }
+  return { text: 'Approved', tone: 'good' };
+}
+---
+
+<Base title="My webinars" description="Your MarketsVerse webinars.">
+  <section class="container-page pt-12 pb-24 sm:pt-16">
+    <h1 class="text-title font-medium">My webinars</h1>
+
+    {justSent && <p class="mt-8 max-w-[44rem] rounded-xl bg-accent-wash px-4 py-3 text-accent-strong">Sent for review. We usually reply within a day.</p>}
+
+    <h2 class="mt-12 text-heading font-medium">Attending</h2>
+    {
+      attending.length === 0 && (
+        <div class="mt-6 border-t border-line pt-6">
+          <p class="text-ink-soft">You haven't saved a seat in any webinar yet.</p>
+          <a href="/webinars" class="arrow-link mt-4">
+            See upcoming webinars
+          </a>
+        </div>
+      )
+    }
+    {
+      attending.length > 0 && (
+        <ul class="mt-6 divide-y divide-line border-y border-line">
+          {attending.map((webinar) => {
+            const when = formatWhen(webinar);
+            return (
+              <li class="py-5">
+                <p class="text-small text-ink-faint">
+                  {when.weekday}, {when.day} {when.month} · {when.time} · {webinar.durationMins} min
+                </p>
+                <a href={`/webinars/${webinar.slug}`} class="mt-1 block text-[1.1875rem] leading-snug font-medium text-ink no-underline hover:underline">
+                  {webinar.title}
+                </a>
+                <p class="mt-1 text-small text-ink-soft">
+                  with {webinar.host.name} · {seatStatusOf(webinar)}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }
+
+    {
+      isEducator && (
+        <div class="mt-16 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 class="text-heading font-medium">Hosting</h2>
+            <p class="mt-2 max-w-[60ch] text-ink-soft">Webinars you host. Each one is reviewed before it goes live.</p>
+          </div>
+          <a href="/account/webinars/new" class="btn btn-primary">
+            Create a webinar
+          </a>
+        </div>
+      )
+    }
+
+    {
+      isEducator && webinars.length === 0 && (
+        <p class="mt-6 border-t border-line pt-6 text-ink-soft">You haven't created a webinar yet.</p>
+      )
+    }
+
+    {
+      webinars.length > 0 && (
+        <ul class="mt-6 divide-y divide-line border-y border-line">
+          {webinars.map((webinar) => {
+            const when = formatWhen(webinar);
+            const status = statusOf(webinar);
+            return (
+              <li class="flex flex-wrap items-center gap-x-6 gap-y-3 py-5">
+                <div class="min-w-0 flex-1 basis-[20rem]">
+                  <p class="text-small text-ink-faint">
+                    {when.weekday}, {when.day} {when.month} · {when.time} · {webinar.durationMins} min
+                  </p>
+                  <a href={`/webinars/${webinar.slug}`} class="mt-1 block text-[1.1875rem] leading-snug font-medium text-ink no-underline hover:underline">
+                    {webinar.title}
+                  </a>
+                  <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-small">
+                    <span class:list={['status', `tone-${status.tone}`]}>{status.text}</span>
+                    {webinar.status === 'approved' && <span class="text-ink-soft">{webinar.enrolled} saved a seat</span>}
+                  </p>
+                  {webinar.status === 'rejected' && webinar.reviewComment && <p class="mt-2 max-w-[62ch] text-small whitespace-pre-line text-ink-soft">{webinar.reviewComment}</p>}
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  {canEdit(webinar) && (
+                    <a href={`/account/webinars/${webinar.id}/edit`} class="btn btn-quiet min-h-10 px-4 text-small">
+                      Edit
+                    </a>
+                  )}
+                  {canCancel(webinar) && (
+                    <form method="post" data-confirm={`Cancel “${webinar.title}”? Everyone who saved a seat will be told.`}>
+                      <input type="hidden" name="intent" value="cancel" />
+                      <input type="hidden" name="id" value={webinar.id} />
+                      <button type="submit" class="btn btn-quiet min-h-10 px-4 text-small">
+                        Cancel webinar
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }
+  </section>
+</Base>
+
+<style>
+  .status {
+    padding: 0.2rem 0.7rem;
+    border-radius: 999px;
+    font-weight: 500;
+  }
+  .tone-waiting {
+    background: oklch(0.93 0.06 85);
+    color: oklch(0.42 0.08 70);
+  }
+  .tone-good {
+    background: var(--color-accent-wash);
+    color: var(--color-accent-strong);
+  }
+  .tone-bad {
+    background: oklch(0.93 0.04 25);
+    color: oklch(0.48 0.14 25);
+  }
+  .tone-quiet {
+    background: var(--color-paper-sunk);
+    color: var(--color-ink-soft);
+  }
+</style>
+
+<script>
+  // Ask before cancelling, since it can't be undone
+  for (const form of document.querySelectorAll<HTMLFormElement>('form[data-confirm]')) {
+    form.addEventListener('submit', (event) => {
+      if (!confirm(form.dataset.confirm)) {
+        event.preventDefault();
+      }
+    });
+  }
+</script>

@@ -2,9 +2,12 @@
 import Base from '@/layouts/Base.astro';
 import HostAvatar from '@/components/HostAvatar.astro';
 import WebinarHero from '@/components/WebinarHero.astro';
-import { upcomingWebinars, formatWhen, seatUrl } from '@/data/webinars';
+import { cancelNoShows, listUpcoming, formatWhen } from '@/lib/webinars';
 
-const upcoming = upcomingWebinars();
+export const prerender = false;
+
+await cancelNoShows();
+const upcoming = await listUpcoming();
 const topics = [...new Set(upcoming.map((w) => w.topic))].sort();
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 ---
@@ -54,7 +57,7 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                   <span>{w.enrolled} enrolled</span>
                 </p>
               </div>
-              <a href={seatUrl(w)} class="btn btn-quiet col-start-2 justify-self-start sm:col-start-auto sm:justify-self-end">
+              <a href={`/webinars/${w.slug}`} class="btn btn-quiet col-start-2 justify-self-start sm:col-start-auto sm:justify-self-end">
                 Save my seat
               </a>
             </li>

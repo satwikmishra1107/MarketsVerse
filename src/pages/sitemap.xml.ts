@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { listPublicLearnPages } from '@/lib/learn';
-import { webinars } from '@/data/webinars';
+import { listUpcoming } from '@/lib/webinars';
+import { courses } from '@/data/courses';
 
 export const prerender = false;
 
@@ -23,8 +24,11 @@ export const GET: APIRoute = async ({ site }) => {
   const base = site ?? new URL('https://marketsverse.in');
 
   const entries: Entry[] = MAIN_PAGES.map((path) => ({ path }));
-  for (const webinar of webinars) {
+  for (const webinar of await listUpcoming()) {
     entries.push({ path: `/webinars/${webinar.slug}` });
+  }
+  for (const course of courses) {
+    entries.push({ path: `/courses/${course.slug}` });
   }
   entries.push(...(await listPublicLearnPages()));
 

@@ -1,0 +1,81 @@
+---
+import Base from '@/layouts/Base.astro';
+import CourseCover from '@/components/CourseCover.astro';
+import { courses, lessonCount, totalMinutes, formatDuration } from '@/data/courses';
+import { listEnrollments } from '@/lib/payments';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect('/signin?next=/account/courses');
+}
+
+// Match each enrollment to its course. Enrollments for courses that no longer exist are skipped.
+const enrollments = await listEnrollments(user.id);
+const myCourses = [];
+for (const enrollment of enrollments) {
+  const course = courses.find((c) => c.slug === enrollment.courseSlug);
+  if (course) {
+    myCourses.push({ course, enrolledAt: enrollment.enrolledAt });
+  }
+}
+
+const formatDate = (date: Date) => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(date);
+---
+
+<Base title="My courses" description="Courses you're enrolled in on MarketsVerse.">
+  <section class="container-page pt-12 pb-24 sm:pt-16">
+    <h1 class="text-title font-medium">My courses</h1>
+    <p class="mt-3 max-w-[60ch] text-ink-soft">Courses you're enrolled in.</p>
+
+    {
+      myCourses.length === 0 && (
+        <div class="mt-10 border-t border-line pt-8">
+          <p class="text-ink-soft">You haven't enrolled in a course yet.</p>
+          <a href="/courses" class="btn btn-primary mt-6">
+            Browse courses
+          </a>
+        </div>
+      )
+    }
+
+    {
+      myCourses.length > 0 && (
+        <ul class="mt-10 divide-y divide-line border-y border-line">
+          {myCourses.map(({ course, enrolledAt }) => (
+            <li>
+              <a href={`/courses/${course.slug}`} class="row group">
+                <CourseCover course={course} class="w-32 flex-none rounded-xl max-sm:w-24" />
+                <div class="min-w-0 flex-1">
+                  <p class="text-[1.1875rem] leading-snug font-medium group-hover:underline">{course.title}</p>
+                  <p class="mt-1 text-small text-ink-soft">
+                    {course.host.name} · {lessonCount(course)} lessons · {formatDuration(totalMinutes(course))}
+                  </p>
+                  <p class="mt-1 text-small text-ink-faint">Enrolled {formatDate(enrolledAt)}</p>
+                </div>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </section>
+</Base>
+
+<style>
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1.25rem 0.75rem;
+    margin-inline: -0.75rem;
+    border-radius: 0.875rem;
+    color: var(--color-ink);
+    text-decoration: none;
+    transition: background-color 120ms ease;
+  }
+  .row:hover {
+    background: var(--color-paper-raised);
+  }
+</style>

@@ -1,0 +1,97 @@
+---
+// The buttons on a webinar page: save a seat, the Meet link, or why neither is available.
+// Shown in the banner and again in the side panel.
+import type { Webinar } from '@/lib/webinars';
+import { canShowMeetLink, hasEnded, hasStarted, isOpenForSeats } from '@/lib/webinars';
+
+interface Props {
+  webinar: Webinar;
+  signedIn: boolean;
+  signedUp: boolean;
+  /** The person looking is the host of this webinar */
+  isHost: boolean;
+  calendarHref: string;
+  /** Full-width buttons, for the side panel */
+  stacked?: boolean;
+}
+const { webinar: w, signedIn, signedUp, isHost, calendarHref, stacked = false } = Astro.props;
+
+const signInHref = `/signin?next=${encodeURIComponent(`/webinars/${w.slug}`)}`;
+const showMeetLink = signedUp && canShowMeetLink(w);
+const live = hasStarted(w) && !hasEnded(w);
+
+let note = '';
+if (w.status === 'cancelled') {
+  if (w.cancelReason === 'no_confirmation') {
+    note = 'The host couldn’t make it, so this webinar was cancelled. Sorry about that.';
+  } else {
+    note = 'This webinar was cancelled by the host.';
+  }
+} else if (hasEnded(w)) {
+  note = 'This session has ended.';
+} else if (w.status === 'pending') {
+  note = 'This webinar is waiting for approval. Only you and the admins can see this page.';
+} else if (w.status === 'rejected') {
+  note = 'This webinar wasn’t approved. Only you and the admins can see this page.';
+} else if (isHost && w.hostConfirmedAt) {
+  note = 'You’re hosting this webinar and you’ve confirmed. Attendees see the Meet link 30 minutes before the start.';
+} else if (isHost) {
+  note = 'You’re hosting this webinar. We’ll email you 2 hours before the start to confirm you’ll be there. If you don’t confirm by 30 minutes before, it’s cancelled.';
+}
+---
+
+<div class:list={['flex flex-col gap-3', !stacked && 'sm:items-start']}>
+  {note && <p class="rounded-xl bg-paper-sunk px-4 py-3 text-small text-ink-soft">{note}</p>}
+
+  {
+    !note && !signedUp && isOpenForSeats(w) && (
+      signedIn ? (
+        <form method="post">
+          <input type="hidden" name="intent" value="seat" />
+          <button type="submit" class:list={['btn btn-primary', stacked && 'w-full']}>
+            Save my seat
+          </button>
+        </form>
+      ) : (
+        <a href={signInHref} class:list={['btn btn-primary', stacked && 'w-full']}>
+          Save my seat
+        </a>
+      )
+    )
+  }
+
+  {!note && !signedUp && !isOpenForSeats(w) && <p class="rounded-xl bg-paper-sunk px-4 py-3 text-small text-ink-soft">This webinar has started, so seats are closed.</p>}
+
+  {
+    !note && signedUp && (
+      <>
+        <p class="flex items-center gap-2 font-medium text-accent-strong">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m5 12 5 5L20 7" />
+          </svg>
+          You're registered
+        </p>
+        {showMeetLink ? (
+          <a href={w.meetUrl} target="_blank" rel="noopener noreferrer" class:list={['btn btn-primary', stacked && 'w-full']}>
+            {live ? 'Join now on Google Meet' : 'Open the Google Meet link'}
+          </a>
+        ) : (
+          <p class="text-small text-ink-soft">The Google Meet link appears here 30 minutes before the start.</p>
+        )}
+        <div class:list={['flex flex-wrap gap-3', stacked && 'flex-col']}>
+          <a href={calendarHref} class:list={['btn btn-quiet', stacked && 'w-full']} target="_blank" rel="noopener">
+            Add to calendar
+          </a>
+          {!hasStarted(w) && (
+            <form method="post">
+              <input type="hidden" name="intent" value="leave" />
+              <button type="submit" class:list={['btn btn-quiet', stacked && 'w-full']}>
+                Give up my seat
+              </button>
+            </form>
+          )}
+        </div>
+      </>
+    )
+  }
+</div>

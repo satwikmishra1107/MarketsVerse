@@ -1,0 +1,118 @@
+---
+// Buying a course. Payments are simulated for now (see src/lib/payments.ts).
+import Base from '@/layouts/Base.astro';
+import CourseCover from '@/components/CourseCover.astro';
+import { courses, formatPrice } from '@/data/courses';
+import { takePayment, testPaymentsEnabled, isEnrolled, enroll } from '@/lib/payments';
+
+export const prerender = false;
+
+const course = courses.find((c) => c.slug === Astro.params.slug);
+if (!course) {
+  return new Response(null, { status: 404 });
+}
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect(`/signin?next=${encodeURIComponent(Astro.url.pathname)}`);
+}
+
+const coursePage = `/courses/${course.slug}`;
+const isFree = course.price === 0;
+let declined = '';
+
+if (Astro.request.method === 'POST' && !(await isEnrolled(user.id, course.slug))) {
+  if (isFree) {
+    await enroll(user.id, course.slug, 0, null);
+    return Astro.redirect(`${coursePage}?enrolled=1`);
+  }
+  const passcode = String((await Astro.request.formData()).get('passcode') ?? '');
+  const payment = takePayment(passcode);
+  if (payment.ok) {
+    await enroll(user.id, course.slug, course.price, payment.ref);
+    return Astro.redirect(`${coursePage}?enrolled=1`);
+  }
+  declined = payment.reason;
+}
+
+// Already bought: nothing to pay
+if (await isEnrolled(user.id, course.slug)) {
+  return Astro.redirect(coursePage);
+}
+---
+
+<Base title={`Checkout · ${course.title}`}>
+  <section class="container-page max-w-[40rem] pt-10 pb-24 sm:pt-16">
+    <a href={coursePage} class="text-small text-ink-faint no-underline hover:underline">← Back to the course</a>
+    <h1 class="mt-4 text-title font-medium">Checkout</h1>
+
+    <div class="mt-8 flex items-center gap-4 rounded-[1.25rem] border border-line bg-paper-raised p-4">
+      <CourseCover course={course} class="w-28 flex-none rounded-xl" />
+      <div class="min-w-0 flex-1">
+        <p class="font-medium">{course.title}</p>
+        <p class="mt-1 text-small text-ink-faint">{course.host.name}</p>
+      </div>
+      <p class="text-[1.1875rem] font-semibold tabular-nums">{formatPrice(course.price)}</p>
+    </div>
+
+    {
+      isFree && (
+        <form method="post" class="mt-8">
+          <button type="submit" class="btn btn-primary w-full">
+            Start for free
+          </button>
+        </form>
+      )
+    }
+
+    {
+      !isFree && !testPaymentsEnabled() && (
+        <p class="mt-8 rounded-xl bg-paper-sunk px-4 py-3 text-ink-soft">Payments aren't open yet. Check back soon.</p>
+      )
+    }
+
+    {
+      !isFree && testPaymentsEnabled() && (
+        <form method="post" class="mt-8 flex flex-col gap-4">
+          <p class="rounded-xl bg-paper-sunk px-4 py-3 text-small text-ink-soft">
+            Test checkout. Real payments aren't connected yet, and no money is taken. Enter the test passcode to complete the purchase; anything else is declined.
+          </p>
+          <div class="flex flex-col gap-1.5">
+            <label for="passcode" class="font-medium">
+              Test passcode
+            </label>
+            <input id="passcode" name="passcode" type="password" autocomplete="off" required class="field" aria-invalid={declined ? 'true' : undefined} />
+          </div>
+          {
+            declined && (
+              <p class="rounded-xl bg-[oklch(0.95_0.03_25)] px-4 py-3 text-small text-[oklch(0.45_0.14_25)]" role="alert">
+                {declined}
+              </p>
+            )
+          }
+          <button type="submit" class="btn btn-primary w-full">
+            Pay {formatPrice(course.price)}
+          </button>
+        </form>
+      )
+    }
+  </section>
+</Base>
+
+<style>
+  .field {
+    width: 100%;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.875rem;
+    background: white;
+  }
+  .field:focus {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 0;
+    border-color: transparent;
+  }
+  .field[aria-invalid='true'] {
+    border-color: oklch(0.55 0.16 25);
+  }
+</style>

@@ -11,7 +11,7 @@ const modules = visibleModules(await listModules(), canEdit);
 // The header chart: one dot per module, climbing left to right like a rising price line.
 // With only a couple of modules that looks thin, so it shows eight plain dots instead.
 let steps = modules.map((module, i) => ({ color: module.color, label: String(i + 1) }));
-if (modules.length < 3) {
+if (modules.length < 8) {
   steps = MODULE_COLORS.map((color) => ({ color: color.value, label: '' }));
 }
 

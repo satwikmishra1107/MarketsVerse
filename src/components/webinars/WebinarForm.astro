@@ -1,0 +1,101 @@
+---
+// The create / edit webinar form for educators
+import { TOPICS, DURATIONS, MIN_HOURS_AHEAD, earliestStartInput, type WebinarValues } from '@/lib/webinars';
+import '../learn/writer-forms.css';
+
+interface Props {
+  values: WebinarValues;
+  errors: Record<string, string>;
+  submitLabel: string;
+  cancelHref: string;
+}
+const { values, errors, submitLabel, cancelHref } = Astro.props;
+---
+
+<form method="post" class="writer-form">
+  <input type="hidden" name="intent" value="save" />
+
+  <div class="field">
+    <label for="title">Title</label>
+    <input id="title" name="title" type="text" maxlength="140" required value={values.title} aria-invalid={errors.title ? 'true' : undefined} />
+    {errors.title && <p class="error">{errors.title}</p>}
+  </div>
+
+  <div class="field">
+    <label for="summary">Summary</label>
+    <p class="hint">One or two sentences. Shown in the webinar list and at the top of the page.</p>
+    <textarea id="summary" name="summary" rows="3" maxlength="400" required aria-invalid={errors.summary ? 'true' : undefined}>{values.summary}</textarea>
+    {errors.summary && <p class="error">{errors.summary}</p>}
+  </div>
+
+  <div class="field">
+    <label for="about">More about it <span class="font-normal text-ink-faint">(optional)</span></label>
+    <p class="hint">Who it's for, what you'll cover, what to bring. Each new line starts a new paragraph.</p>
+    <textarea id="about" name="about" rows="6" maxlength="4000" aria-invalid={errors.about ? 'true' : undefined}>{values.about}</textarea>
+    {errors.about && <p class="error">{errors.about}</p>}
+  </div>
+
+  <div class="field">
+    <label for="learn">What people will learn</label>
+    <p class="hint">Two to eight short lines, one per line.</p>
+    <textarea id="learn" name="learn" rows="5" required aria-invalid={errors.learn ? 'true' : undefined}>{values.learn}</textarea>
+    {errors.learn && <p class="error">{errors.learn}</p>}
+  </div>
+
+  <div class="field">
+    <label for="topic">Topic</label>
+    <select id="topic" name="topic" required aria-invalid={errors.topic ? 'true' : undefined}>
+      <option value="" disabled selected={!values.topic}>Pick a topic</option>
+      {
+        TOPICS.map((topic) => (
+          <option value={topic} selected={values.topic === topic}>
+            {topic}
+          </option>
+        ))
+      }
+    </select>
+    {errors.topic && <p class="error">{errors.topic}</p>}
+  </div>
+
+  <div class="grid gap-7 sm:grid-cols-[1fr_12rem]">
+    <div class="field">
+      <label for="startsAt">Date and time (IST)</label>
+      <p class="hint">At least {MIN_HOURS_AHEAD} hours from now.</p>
+      <input id="startsAt" name="startsAt" type="datetime-local" required min={earliestStartInput()} value={values.startsAt} aria-invalid={errors.startsAt ? 'true' : undefined} />
+      {errors.startsAt && <p class="error">{errors.startsAt}</p>}
+    </div>
+
+    <div class="field">
+      <label for="durationMins">Length</label>
+      <p class="hint">&nbsp;</p>
+      <select id="durationMins" name="durationMins" required aria-invalid={errors.durationMins ? 'true' : undefined}>
+        {
+          DURATIONS.map((mins) => (
+            <option value={String(mins)} selected={values.durationMins === String(mins)}>
+              {mins} minutes
+            </option>
+          ))
+        }
+      </select>
+      {errors.durationMins && <p class="error">{errors.durationMins}</p>}
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="meetUrl">Google Meet link</label>
+    <p class="hint">
+      Create the meeting in Google Calendar for this date and time, then paste its link. People who saved a seat only see it 30 minutes before the start, once you've confirmed on the day.
+    </p>
+    <input id="meetUrl" name="meetUrl" type="url" required placeholder="https://meet.google.com/abc-defg-hij" value={values.meetUrl} aria-invalid={errors.meetUrl ? 'true' : undefined} />
+    {errors.meetUrl && <p class="error">{errors.meetUrl}</p>}
+  </div>
+
+  <p class="form-message is-note">
+    On the day, we'll email you 2 hours before the start to confirm you'll be there. If you haven't confirmed by 30 minutes before, the webinar is cancelled and everyone who saved a seat gets an apology.
+  </p>
+
+  <div class="actions">
+    <button type="submit" class="btn btn-primary">{submitLabel}</button>
+    <a href={cancelHref} class="btn btn-quiet">Cancel</a>
+  </div>
+</form>

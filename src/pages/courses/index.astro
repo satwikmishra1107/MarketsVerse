@@ -1,0 +1,405 @@
+---
+import Base from '@/layouts/Base.astro';
+import HostAvatar from '@/components/HostAvatar.astro';
+import CourseCover from '@/components/CourseCover.astro';
+import { courses, LEVELS, lessonCount, totalMinutes, formatDuration, formatPrice } from '@/data/courses';
+
+const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+// Newest first, the same order the "Sort" menu starts on
+const sorted = [...courses].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+
+// Filter groups are built from the courses we have, so an option never leads to an empty list.
+// A group with only one option is left out, since it can't narrow anything down.
+interface FilterGroup {
+  name: string;
+  label: string;
+  options: { value: string; label: string }[];
+}
+
+function buildGroup(name: string, label: string, valueOf: (c: (typeof courses)[number]) => string, order?: string[]): FilterGroup {
+  const counts = new Map<string, number>();
+  for (const course of courses) {
+    const value = valueOf(course);
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  let labels = [...counts.keys()].sort();
+  if (order) {
+    labels = order.filter((item) => counts.has(item));
+  }
+  return { name, label, options: labels.map((item) => ({ value: slugify(item), label: item })) };
+}
+
+const groups = [
+  buildGroup('topic', 'Topic', (c) => c.topic),
+  buildGroup('level', 'Level', (c) => c.level, LEVELS),
+  buildGroup('price', 'Price', (c) => (c.price === 0 ? 'Free' : 'Paid'), ['Free', 'Paid']),
+  buildGroup('language', 'Language', (c) => c.language),
+].filter((group) => group.options.length > 1);
+---
+
+<Base title="Courses" description="Structured courses on the stock market, the economy and crypto, taught by people who work in finance.">
+  <header class="container-page pt-8 pb-8 sm:pt-10 sm:pb-10">
+    <h1 class="text-title font-medium">All Courses</h1>
+    <p class="mt-3 max-w-[56ch] text-lead text-ink-soft">Expand your knowledge with our beginner to advanced courses on financial markets.</p>
+  </header>
+
+  <section class="container-page pb-24 sm:pb-32" aria-label="All courses" data-course-list>
+    {
+      courses.length === 0 ? (
+        <p class="border-t border-line pt-8 text-ink-soft">No courses are open yet. New ones are announced in the newsletter first.</p>
+      ) : (
+        <div class="grid gap-10 border-t border-line pt-8 lg:grid-cols-[15rem_1fr] lg:gap-12">
+          {/* Filters: a sidebar on desktop, a sheet that slides up on phones */}
+          <aside class="filters" id="course-filters" aria-label="Filter courses" data-filters>
+            <div class="flex items-center justify-between lg:hidden">
+              <p class="text-[1.1875rem] font-medium">Filters</p>
+              <button type="button" class="close-btn" aria-label="Close filters" data-close-filters>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between max-lg:mt-6">
+              <p class="font-medium max-lg:hidden">Filters</p>
+              <button type="button" class="text-small font-medium text-accent hover:text-accent-strong disabled:invisible" data-clear disabled>
+                Clear all
+              </button>
+            </div>
+
+            {
+              groups.map((group) => (
+                <fieldset class="mt-6 border-t border-line pt-5">
+                  <legend class="float-left mb-2 w-full text-small text-ink-faint">{group.label}</legend>
+                  <div class="clear-left space-y-1">
+                    {group.options.map((option) => (
+                      <label class="option">
+                        <input type="checkbox" name={group.name} value={option.value} />
+                        <span>{option.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ))
+            }
+
+            <button type="button" class="btn btn-primary mt-8 w-full lg:hidden" data-close-filters>
+              Show <span data-count-inline>{courses.length}</span> courses
+            </button>
+          </aside>
+
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <p class="text-ink-soft" aria-live="polite">
+                Showing <span class="font-medium text-ink" data-count>{courses.length}</span> of {courses.length} courses
+              </p>
+              <div class="flex items-center gap-2">
+                <button type="button" class="btn btn-quiet min-h-10 px-4 text-small lg:hidden" aria-controls="course-filters" aria-expanded="false" data-open-filters>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M4 6h16M7 12h10M10 18h4" />
+                  </svg>
+                  Filters
+                </button>
+                <label class="sr-only" for="course-sort">Sort courses</label>
+                <select id="course-sort" class="sort" data-sort>
+                  <option value="newest">Newest</option>
+                  <option value="price-low">Price: low to high</option>
+                  <option value="price-high">Price: high to low</option>
+                </select>
+              </div>
+            </div>
+
+            <ul class="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3" data-grid>
+              {
+                sorted.map((c) => (
+                  <li
+                    data-card
+                    data-topic={slugify(c.topic)}
+                    data-level={slugify(c.level)}
+                    data-price={c.price === 0 ? 'free' : 'paid'}
+                    data-language={slugify(c.language)}
+                    data-amount={c.price}
+                    data-published={c.publishedAt}
+                  >
+                    <a href={`/courses/${c.slug}`} class="card group">
+                      <CourseCover course={c} class="rounded-t-[1.25rem]" />
+                      <div class="flex flex-1 flex-col p-5">
+                        <h2 class="text-[1.1875rem] leading-snug font-medium">{c.title}</h2>
+                        <p class="mt-3 flex items-center gap-2 text-small text-ink-soft">
+                          <HostAvatar host={c.host} size={22} />
+                          {c.host.name}
+                        </p>
+                        <p class="mt-1.5 mb-5 text-small text-ink-faint">
+                          {c.level} · {lessonCount(c)} lessons · {formatDuration(totalMinutes(c))}
+                        </p>
+                        <div class="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4">
+                          <p class:list={['text-[1.1875rem] font-semibold tabular-nums', c.price === 0 && 'text-accent']}>{formatPrice(c.price)}</p>
+                          <span class="btn btn-quiet min-h-9 flex-none px-3.5 text-small group-hover:border-ink-faint group-hover:bg-paper">View course</span>
+                        </div>
+                      </div>
+                    </a>
+                  </li>
+                ))
+              }
+            </ul>
+
+            <div class="mt-10 hidden rounded-[1.25rem] border border-dashed border-line px-6 py-12 text-center" data-empty>
+              <p class="font-medium">No courses match those filters.</p>
+              <button type="button" class="mt-3 text-small font-medium text-accent hover:text-accent-strong" data-clear>
+                Clear all filters
+              </button>
+            </div>
+          </div>
+        </div>
+      )
+    }
+  </section>
+
+  <div class="sheet-backdrop" hidden data-backdrop></div>
+</Base>
+
+<style>
+  .card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    border: 1px solid var(--color-line);
+    border-radius: 1.25rem;
+    background: var(--color-paper-raised);
+    color: var(--color-ink);
+    text-decoration: none;
+    transition:
+      transform 220ms var(--ease-out),
+      box-shadow 220ms var(--ease-out);
+  }
+  .card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 30px -18px oklch(0.25 0.03 165 / 0.35);
+  }
+
+  .option {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.5rem;
+    padding-inline: 0.5rem;
+    margin-inline: -0.5rem;
+    border-radius: 0.625rem;
+    color: var(--color-ink-soft);
+    cursor: pointer;
+  }
+  .option:hover {
+    background: var(--color-paper-sunk);
+    color: var(--color-ink);
+  }
+  .option input {
+    width: 1.125rem;
+    height: 1.125rem;
+    accent-color: var(--color-accent);
+  }
+  .option:has(input:checked) {
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+
+  .sort {
+    min-height: 2.5rem;
+    padding: 0.375rem 2.25rem 0.375rem 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: transparent
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23334' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      no-repeat right 0.9rem center;
+    font-size: var(--text-small);
+    font-weight: 500;
+    color: var(--color-ink);
+    appearance: none;
+    cursor: pointer;
+  }
+
+  .close-btn {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .close-btn:hover {
+    background: var(--color-paper-sunk);
+  }
+
+  /* Desktop: the sidebar stays in view while the list scrolls */
+  @media (min-width: 64rem) {
+    .filters {
+      position: sticky;
+      top: 2rem;
+      align-self: start;
+    }
+  }
+
+  /* Phones and tablets: the filters become a sheet from the bottom */
+  @media (max-width: 63.99rem) {
+    .filters {
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: 50;
+      max-height: 85dvh;
+      overflow-y: auto;
+      padding: 1.25rem 1rem 1.5rem;
+      border-radius: 1.5rem 1.5rem 0 0;
+      background: var(--color-paper-raised);
+      transform: translateY(100%);
+      visibility: hidden;
+      transition:
+        transform 320ms var(--ease-out),
+        visibility 0s linear 320ms;
+    }
+    .filters[data-open] {
+      transform: none;
+      visibility: visible;
+      transition: transform 320ms var(--ease-out);
+    }
+  }
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: oklch(0.25 0.03 165 / 0.35);
+  }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-course-list]');
+  const panel = root?.querySelector<HTMLElement>('[data-filters]');
+
+  if (root && panel) {
+    const boxes = [...panel.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    const cards = [...root.querySelectorAll<HTMLElement>('[data-card]')];
+    const grid = root.querySelector<HTMLElement>('[data-grid]')!;
+    const sort = root.querySelector<HTMLSelectElement>('[data-sort]')!;
+    const groupNames = [...new Set(boxes.map((box) => box.name))];
+
+    function chosenValues(group: string): string[] {
+      return boxes.filter((box) => box.name === group && box.checked).map((box) => box.value);
+    }
+
+    // A course shows when it matches at least one ticked option in every group that has something ticked
+    function applyFilters() {
+      let shown = 0;
+      for (const card of cards) {
+        let matches = true;
+        for (const group of groupNames) {
+          const chosen = chosenValues(group);
+          if (chosen.length > 0 && !chosen.includes(card.dataset[group]!)) {
+            matches = false;
+          }
+        }
+        card.hidden = !matches;
+        if (matches) {
+          shown++;
+        }
+      }
+
+      root!.querySelector('[data-count]')!.textContent = String(shown);
+      root!.querySelector('[data-count-inline]')!.textContent = String(shown);
+      root!.querySelector('[data-empty]')!.classList.toggle('hidden', shown > 0);
+
+      const anyChecked = boxes.some((box) => box.checked);
+      for (const button of root!.querySelectorAll<HTMLButtonElement>('[data-clear]')) {
+        button.disabled = !anyChecked;
+      }
+    }
+
+    function applySort() {
+      const ordered = [...cards];
+      if (sort.value === 'newest') {
+        ordered.sort((a, b) => b.dataset.published!.localeCompare(a.dataset.published!));
+      } else {
+        ordered.sort((a, b) => Number(a.dataset.amount) - Number(b.dataset.amount));
+        if (sort.value === 'price-high') {
+          ordered.reverse();
+        }
+      }
+      grid.append(...ordered);
+    }
+
+    // Keep the choices in the address, so a filtered list can be shared or bookmarked
+    function saveToUrl() {
+      const params = new URLSearchParams();
+      for (const group of groupNames) {
+        const chosen = chosenValues(group);
+        if (chosen.length > 0) {
+          params.set(group, chosen.join(','));
+        }
+      }
+      if (sort.value !== 'newest') {
+        params.set('sort', sort.value);
+      }
+      const query = params.toString();
+      history.replaceState(null, '', query ? `?${query}` : location.pathname);
+    }
+
+    function loadFromUrl() {
+      const params = new URLSearchParams(location.search);
+      for (const box of boxes) {
+        const chosen = (params.get(box.name) ?? '').split(',');
+        box.checked = chosen.includes(box.value);
+      }
+      const savedSort = params.get('sort');
+      if (savedSort && [...sort.options].some((option) => option.value === savedSort)) {
+        sort.value = savedSort;
+      }
+    }
+
+    loadFromUrl();
+    applySort();
+    applyFilters();
+
+    for (const box of boxes) {
+      box.addEventListener('change', () => {
+        applyFilters();
+        saveToUrl();
+      });
+    }
+    sort.addEventListener('change', () => {
+      applySort();
+      saveToUrl();
+    });
+    for (const button of root.querySelectorAll('[data-clear]')) {
+      button.addEventListener('click', () => {
+        for (const box of boxes) {
+          box.checked = false;
+        }
+        applyFilters();
+        saveToUrl();
+      });
+    }
+
+    // Phone sheet
+    const opener = root.querySelector<HTMLButtonElement>('[data-open-filters]')!;
+    const backdrop = document.querySelector<HTMLElement>('[data-backdrop]')!;
+
+    function setSheetOpen(open: boolean) {
+      panel!.toggleAttribute('data-open', open);
+      backdrop.hidden = !open;
+      opener.setAttribute('aria-expanded', String(open));
+      document.body.style.overflow = open ? 'hidden' : '';
+      if (!open) {
+        opener.focus();
+      }
+    }
+
+    opener.addEventListener('click', () => setSheetOpen(true));
+    backdrop.addEventListener('click', () => setSheetOpen(false));
+    for (const button of panel.querySelectorAll('[data-close-filters]')) {
+      button.addEventListener('click', () => setSheetOpen(false));
+    }
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && panel.hasAttribute('data-open')) {
+        setSheetOpen(false);
+      }
+    });
+  }
+</script>

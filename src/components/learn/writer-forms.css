@@ -29,6 +29,9 @@
 }
 
 .writer-form input[type='text'],
+.writer-form input[type='url'],
+.writer-form input[type='datetime-local'],
+.writer-form select,
 .writer-form textarea {
   width: 100%;
   padding: 0.7rem 0.9rem;
@@ -42,6 +45,9 @@
   resize: vertical;
 }
 .writer-form input[type='text']:focus,
+.writer-form input[type='url']:focus,
+.writer-form input[type='datetime-local']:focus,
+.writer-form select:focus,
 .writer-form textarea:focus {
   outline: 2px solid var(--color-accent);
   outline-offset: 0;

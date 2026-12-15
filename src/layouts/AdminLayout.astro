@@ -4,6 +4,7 @@ import { Image } from 'astro:assets';
 import logoMark from '@/assets/brand/logo-mark.png';
 import Wordmark from '@/components/Wordmark.astro';
 import { countPendingByRole } from '@/lib/requests';
+import { countPendingWebinars } from '@/lib/webinars';
 
 interface Props {
   title: string;
@@ -33,11 +34,15 @@ const sections: Section[] = [
 
 const pending = await countPendingByRole();
 const totalPending = pending.educator + pending.writer + pending.mentor;
+const pendingWebinars = await countPendingWebinars();
 
-// Waiting applications show as a number next to Applications
+// Waiting applications and webinars show as a number next to their section
 function badgeFor(section: Section): number {
   if (section.href === '/admin/applications') {
     return totalPending;
+  }
+  if (section.href === '/admin/webinars') {
+    return pendingWebinars;
   }
   return 0;
 }
@@ -169,7 +174,7 @@ function isCurrent(href: string): boolean {
           </svg>
         </button>
         <p class="font-medium">{title}</p>
-        {totalPending > 0 && <span class="badge ml-auto">{totalPending} pending</span>}
+        {totalPending + pendingWebinars > 0 && <span class="badge ml-auto">{totalPending + pendingWebinars} pending</span>}
       </header>
 
       <main id="main" class="px-4 pt-8 pb-24 sm:px-8 sm:pt-12 lg:px-12">
