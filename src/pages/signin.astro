@@ -8,7 +8,8 @@ export const prerender = false;
 let next = '/';
 const askedFor = Astro.url.searchParams.get('next');
 
-if (askedFor) {
+// Only pages on this site, and only addresses that can be read (a broken one would crash the page)
+if (askedFor && URL.canParse(askedFor, Astro.url)) {
   const target = new URL(askedFor, Astro.url);
   if (target.origin === Astro.url.origin) {
     next = target.pathname + target.search;

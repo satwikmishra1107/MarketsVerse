@@ -19,6 +19,14 @@ export default defineConfig({
   site: 'https://marketsverse.in',
   // Pages are pre-built unless they set `export const prerender = false`
   output: 'static',
+  security: {
+    // The live site's own addresses. Behind Hostinger's proxy Astro can't tell its address on its own,
+    // so without this every form post from marketsverse.in fails the same-site check with a 403.
+    allowedDomains: [
+      { hostname: 'marketsverse.in', protocol: 'https' },
+      { hostname: 'www.marketsverse.in', protocol: 'https' },
+    ],
+  },
   adapter: node({
     mode: 'standalone',
     // Largest request the server accepts (12 MB). Enough for an application with a photo and an ID.

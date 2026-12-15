@@ -34,6 +34,9 @@ export const DURATIONS = [30, 45, 60, 90, 120];
 // A webinar must be created at least this far ahead
 export const MIN_HOURS_AHEAD = 24;
 
+// ...and no further ahead than this
+export const MAX_DAYS_AHEAD = 365;
+
 // A host who hasn't confirmed by this many minutes before the start loses the webinar
 export const CANCEL_MINUTES_BEFORE = 30;
 
@@ -81,7 +84,9 @@ export interface Webinar {
 
 // ---------- Reading ----------
 
-// The host's details come from their user account and their approved educator application
+// The host's details come from their user account and their approved educator application.
+// The application (and so the photo) only counts while they still have the educator role,
+// since the public photo address stops working once the role is removed.
 const webinarColumns = `
   webinars.*,
   educator.name AS educator_name,
@@ -90,6 +95,7 @@ const webinarColumns = `
   (SELECT role_requests.answers
      FROM role_requests
      JOIN roles ON roles.id = role_requests.role_id
+     JOIN user_roles ON user_roles.user_id = role_requests.user_id AND user_roles.role_id = roles.id
      WHERE role_requests.user_id = webinars.educator_id AND roles.name = 'educator' AND role_requests.status = 'approved'
      ORDER BY role_requests.reviewed_at DESC
      LIMIT 1) AS educator_answers
@@ -232,6 +238,30 @@ export async function listSeatsForUser(userId: string): Promise<Webinar[]> {
   return rows.map(toWebinar);
 }
 
+// An educator's webinars that are still to come (waiting for review or approved, not yet finished).
+// Shown as a warning before an admin removes their educator role.
+export async function listUpcomingForEducator(educatorId: string): Promise<Webinar[]> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT ${webinarColumns}
+     WHERE webinars.educator_id = ? AND webinars.status IN ('pending', 'approved')
+       AND webinars.starts_at + INTERVAL webinars.duration_mins MINUTE > UTC_TIMESTAMP()
+     ORDER BY webinars.starts_at`,
+    [educatorId],
+  );
+  return rows.map(toWebinar);
+}
+
+// Deletes those same webinars, with their seats. Used when an admin removes the educator role anyway.
+export async function deleteUpcomingForEducator(educatorId: string) {
+  await db.query(
+    `DELETE FROM webinars
+     WHERE educator_id = ? AND status IN ('pending', 'approved')
+       AND starts_at + INTERVAL duration_mins MINUTE > UTC_TIMESTAMP()`,
+    [educatorId],
+  );
+  // EMAIL: before deleting, collect who had a seat and tell them the webinar won't happen
+}
+
 export async function countPendingWebinars(): Promise<number> {
   const [rows] = await db.query<RowDataPacket[]>(`SELECT COUNT(*) AS total FROM webinars WHERE status = 'pending'`);
   return Number(rows[0].total);
@@ -293,13 +323,18 @@ export function emptyWebinarValues(): WebinarValues {
   return { title: '', summary: '', about: '', topic: '', learn: '', startsAt: '', durationMins: '60', meetUrl: '' };
 }
 
-// "2026-12-20T19:00" typed in IST → the moment it means
+// "2026-12-20T19:00" typed in IST → the moment it means.
+// Dates that don't exist, like 31 February, give null instead of quietly becoming 3 March.
 export function parseIstInput(value: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
     return null;
   }
   const date = new Date(`${value}:00+05:30`);
   if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  // Turned back into the same text only if every part was a real date and time
+  if (toIstInput(date) !== value) {
     return null;
   }
   return date;
@@ -314,6 +349,11 @@ export function toIstInput(date: Date): string {
 // The earliest start the form accepts right now, for the date picker's min
 export function earliestStartInput(now = Date.now()): string {
   return toIstInput(new Date(now + MIN_HOURS_AHEAD * 60 * MINUTE));
+}
+
+// The latest start the form accepts right now, for the date picker's max
+export function latestStartInput(now = Date.now()): string {
+  return toIstInput(new Date(now + MAX_DAYS_AHEAD * 24 * 60 * MINUTE));
 }
 
 function learnLines(text: string): string[] {
@@ -379,8 +419,12 @@ export function readWebinarForm(form: FormData, now = Date.now()): { values: Web
   }
 
   const startsAt = parseIstInput(values.startsAt);
-  if (!startsAt) {
+  if (!values.startsAt) {
     errors.startsAt = 'Pick the date and time.';
+  } else if (!startsAt) {
+    errors.startsAt = 'That date doesn’t exist. Check the day and month.';
+  } else if (startsAt.getTime() > now + MAX_DAYS_AHEAD * 24 * 60 * MINUTE) {
+    errors.startsAt = 'Webinars can be scheduled up to a year ahead.';
   } else if (startsAt.getTime() < now + MIN_HOURS_AHEAD * 60 * MINUTE) {
     errors.startsAt = `Webinars need to be created at least ${MIN_HOURS_AHEAD} hours ahead.`;
   }

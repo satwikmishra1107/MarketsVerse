@@ -1,6 +1,7 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import { ROLES, isRole, grantRole, removeRole, listUsersWithRoles, requireRole } from '@/lib/roles';
+import { listUpcomingForEducator, deleteUpcomingForEducator, formatWhen, type Webinar } from '@/lib/webinars';
 
 export const prerender = false;
 
@@ -9,12 +10,16 @@ if (blocked) return blocked;
 
 const me = Astro.locals.user!;
 
+// Set when removing an educator who still has webinars coming up: the page asks before going ahead
+let warning: { userId: string; webinars: Webinar[] } | null = null;
+
 // The grant/remove buttons below are small forms that post back to this page
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   const userId = String(form.get('userId'));
   const role = form.get('role');
   const action = form.get('action');
+  const confirmed = form.get('confirm') === 'yes';
 
   // Admins can't remove their own admin role, so the site always keeps at least one admin
   const removingOwnAdmin = action === 'remove' && userId === me.id && role === 'admin';
@@ -23,16 +28,30 @@ if (Astro.request.method === 'POST') {
     if (action === 'grant') {
       await grantRole(userId, role, me.id);
     }
-    if (action === 'remove') {
+
+    if (action === 'remove' && role === 'educator') {
+      // Their upcoming webinars can't stay up without a host, so they're deleted with the role.
+      // The first click only shows how many there are; the admin confirms to go ahead.
+      const upcoming = await listUpcomingForEducator(userId);
+      if (upcoming.length > 0 && !confirmed) {
+        warning = { userId, webinars: upcoming };
+      } else {
+        await deleteUpcomingForEducator(userId);
+        await removeRole(userId, role);
+      }
+    } else if (action === 'remove') {
       await removeRole(userId, role);
     }
   }
 
   // Reload the page with a normal GET, so refreshing doesn't resend the form
-  return Astro.redirect('/admin/people');
+  if (!warning) {
+    return Astro.redirect('/admin/people');
+  }
 }
 
 const users = await listUsersWithRoles();
+const warnedUser = users.find((user) => user.id === warning?.userId);
 
 const joined = (date: Date) =>
   new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(date);
@@ -45,6 +64,42 @@ const joined = (date: Date) =>
     <p class="mt-3 max-w-[60ch] text-ink-soft">
       Everyone who has signed in. Members have no role. Give someone a role to let them host webinars, write content or help run the site.
     </p>
+
+    {
+      warning && warnedUser && (
+        <div class="warning mt-8" role="alert">
+          <h2 class="font-medium">
+            {warnedUser.name} has {warning.webinars.length} upcoming {warning.webinars.length === 1 ? 'webinar' : 'webinars'}
+          </h2>
+          <p class="mt-2 text-small">Removing the educator role deletes these webinars, along with everyone's seats in them.</p>
+          <ul class="mt-4 space-y-1 text-small">
+            {warning.webinars.map((webinar) => {
+              const when = formatWhen(webinar);
+              return (
+                <li>
+                  <span class="font-medium">{webinar.title}</span> · {when.date}, {when.time} · {webinar.enrolled} {webinar.enrolled === 1 ? 'seat' : 'seats'}
+                  {webinar.status === 'pending' && ' · waiting for review'}
+                </li>
+              );
+            })}
+          </ul>
+          <div class="mt-5 flex flex-wrap gap-3">
+            <form method="post">
+              <input type="hidden" name="userId" value={warning.userId} />
+              <input type="hidden" name="role" value="educator" />
+              <input type="hidden" name="action" value="remove" />
+              <input type="hidden" name="confirm" value="yes" />
+              <button type="submit" class="btn btn-danger-solid">
+                Delete {warning.webinars.length === 1 ? 'it' : 'them'} and remove the role
+              </button>
+            </form>
+            <a href="/admin/people" class="btn btn-quiet">
+              Keep the role
+            </a>
+          </div>
+        </div>
+      )
+    }
 
     <ul class="mt-10 divide-y divide-line border-y border-line">
       {
@@ -116,6 +171,21 @@ const joined = (date: Date) =>
 </AdminLayout>
 
 <style>
+  .warning {
+    padding: 1.25rem 1.5rem;
+    border: 1px solid oklch(0.85 0.06 25);
+    border-radius: 1.25rem;
+    background: oklch(0.96 0.025 25);
+    color: oklch(0.38 0.1 25);
+  }
+  .btn-danger-solid {
+    background: oklch(0.52 0.16 25);
+    color: white;
+  }
+  .btn-danger-solid:hover {
+    background: oklch(0.46 0.16 25);
+  }
+
   .role-chip {
     display: inline-flex;
     align-items: center;
