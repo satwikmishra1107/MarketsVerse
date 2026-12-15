@@ -235,7 +235,7 @@ const sampleCourses: Course[] = [
   },
 ];
 
-export const courses: Course[] = import.meta.env.DEV ? sampleCourses : [];
+export const courses: Course[] = import.meta.env.DEV ? sampleCourses : sampleCourses;
 
 export function lessonCount(course: Course): number {
   let count = 0;
