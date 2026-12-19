@@ -8,68 +8,120 @@ import FinancePhoto from "@/assets/photos/FinanceCommunity.jpg";
 ---
 
 <Base>
-  <!-- Opening -->
-  <div class="relative isolate overflow-clip lg:-mt-20" data-hero>
-    <section
-      class="container-page relative z-10 pt-8 pb-4 sm:pt-14 lg:flex lg:min-h-svh lg:items-center lg:pt-20 lg:pb-0"
-      aria-labelledby="hero-title"
-    >
-      <div class="lg:max-w-[48%]" data-hero-text>
-        <h1
-          id="hero-title"
-          class="rise max-w-[16ch] text-display font-medium"
-          style="--i:0"
-        >
-          Markets, explained
-          <br />
-          the way a<br />
-          <span class="relative inline-block whitespace-nowrap">
-            friend
-            <svg
-              class="draw-underline absolute -bottom-[0.08em] left-0 h-[0.22em] w-full overflow-visible text-accent"
-              viewBox="0 0 200 20"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M3 14 C 40 6, 90 4, 130 8 S 185 15, 197 7"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="4"
-                stroke-linecap="round"
-                pathLength="1"
-              ></path>
-            </svg>
-          </span>{" "}
-          would.
-        </h1>
+  <!-- Opening: two screens, the money tree then the sapling. Scrolling down from the top plays the film between them. -->
+  <section class="film" data-film aria-labelledby="hero-title">
+    <script is:inline>
+      // Save-data visitors get the two still pictures instead of the film (set before paint to avoid a jump)
+      if (navigator.connection && navigator.connection.saveData) {
+        document.currentScript.parentElement.classList.add("film-off");
+      }
+    </script>
 
-        <p
-          class="rise mt-7 max-w-[58ch] text-lead text-ink-soft sm:mt-9"
-          style="--i:1"
-        >
-          MarketsVerse is a community for anyone in India who wants to
-          understand money: the stock market, the economy, crypto. No noise, no
-          hype, no hard sell. Just clear explanations and people who want you to
-          grow.
+    <div class="film-stage" data-film-stage>
+      <!-- Start: headline over the bright mist -->
+      <div class="film-panel film-panel--start">
+        <picture class="film-poster film-poster--start">
+          <img
+            src="/film/start.webp"
+            alt="A misty forest morning: a large tree with rupee notes hanging in its branches."
+            width="1920"
+            height="1080"
+            fetchpriority="high"
+          />
+        </picture>
+
+        <div class="film-intro" data-film-intro>
+          <h1 id="hero-title" class="rise text-display font-medium" style="--i:0">
+            Markets explained like a{" "}
+            <span class="relative inline-block whitespace-nowrap">
+              friend<svg
+                class="draw-underline absolute -bottom-[0.08em] left-0 h-[0.22em] w-full overflow-visible text-accent"
+                viewBox="0 0 200 20"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 14 C 40 6, 90 4, 130 8 S 185 15, 197 7"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                  pathLength="1"
+                ></path>
+              </svg></span>.
+          </h1>
+          <div class="rise mt-9" style="--i:1">
+            <!-- TODO: confirm the sign-up link -->
+            <a href="/signin" class="btn btn-primary">Join the community</a>
+          </div>
+        </div>
+
+        <p class="film-teaser" data-film-teaser>
+          Every financial tree
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 3v10M4 9l4 4 4-4"></path>
+          </svg>
         </p>
-        <div
-          class="rise mt-8 flex flex-wrap items-center gap-x-6 gap-y-3"
-          style="--i:2"
-        >
-          <a href="/learn" id="hero-cta" class="btn btn-primary">
-            Start learning
-          </a>
-          <a href="/newsletter" class="arrow-link">
-            Read the newsletter <ArrowRight />
-          </a>
+      </div>
+
+      <!-- End: the sapling, and who helps it grow -->
+      <div class="film-panel film-panel--end" data-film-end-panel>
+        <picture class="film-poster film-poster--end">
+          <img
+            src="/film/end.webp"
+            data-film-end-picture
+            alt="A small sapling with rupee-note leaves growing in dark forest soil, a big tree softly blurred behind it."
+            width="1920"
+            height="1080"
+            fetchpriority="low"
+          />
+        </picture>
+        <div class="film-scrim" aria-hidden="true" data-film-end></div>
+
+        <p class="film-outro" data-film-outro>grew from a sapling someone nurtured.</p>
+
+        <div class="film-why" aria-labelledby="why-title">
+          <h2 id="why-title" class="film-why-title text-title font-medium" data-film-end>
+            Here’s who’s helping yours grow.
+          </h2>
+          <ul class="film-why-list">
+            <li data-film-end>
+              <strong>We’ve been where you are.</strong>
+              Built by people who learned the hard way, with no one to ask.
+            </li>
+            <li data-film-end>
+              <!-- TODO: name the exact IIT -->
+              <strong>Built by IIT alumni.</strong>
+              Engineers who make complex things simple, markets included.
+            </li>
+            <li data-film-end>
+              <!-- TODO: add the SEBI registration number. Never write "SEBI-backed" or "SEBI-approved". -->
+              <strong>Guidance from SEBI-registered advisers.</strong>
+              Real, regulated experts, not anonymous tip-givers.
+            </li>
+            <li data-film-end>
+              <strong>No tips. No hype.</strong>
+              We’ll never tell you what to buy. We’ll help you understand why.
+            </li>
+          </ul>
         </div>
       </div>
-    </section>
+    </div>
 
-    <div class="hero-shade" aria-hidden="true" data-shade></div>
-    <div class="hero-tree" data-tree></div>
-  </div>
+    <!-- The film: covers the whole screen only while it plays (the video file is loaded by the script) -->
+    <div class="film-layer" aria-hidden="true" data-film-layer>
+      <video
+        muted
+        playsinline
+        preload="none"
+        poster="/film/start.webp"
+        disablepictureinpicture
+        disableRemotePlayback
+        tabindex="-1"
+        data-film-video
+      ></video>
+    </div>
+  </section>
 
   <!-- Ecosystem intro -->
   <section
@@ -167,42 +219,199 @@ import FinancePhoto from "@/assets/photos/FinanceCommunity.jpg";
 </Base>
 
 <style>
-  /* Phones: tree under the text, slightly wider than the screen */
-  .hero-tree {
+  /* ---------- Opening film ----------
+     Three layouts:
+     1. Narrow screens: plain stacked blocks (text, then picture).
+     2. 900px+ with reduced motion (or save-data): two full-screen stills with the text on top.
+     3. 900px+ with motion: the same two screens; scrolling down from the top plays the film (a video over
+        the whole screen) from one to the other. */
+
+  .film {
+    --cream: #f8f4e8;
+    --deep: #13261e;
+    /* Lines the text up with the logo in the header */
+    --gutter: calc(max(0px, (100vw - 110rem) / 2) + 2rem);
+    --header-space: 7.5rem;
+
     position: relative;
-    width: 140%;
-    margin-left: -20%;
-    opacity: 0;
+    margin-top: -4rem; /* slide under the glass header */
+    background: var(--cream);
   }
-  /* Desktop: tree fills the right side */
-  @media (min-width: 64rem) {
-    .hero-tree {
-      position: absolute;
-      right: -3vw;
-      bottom: 0;
-      width: min(calc(100svh * 1.284), 82vw);
-      margin-left: 0;
-      /* Fade the flat top edge on tall screens */
-      mask-image: linear-gradient(to bottom, transparent 0, black 8%);
+  @media (min-width: 40rem) {
+    .film {
+      margin-top: -4.25rem;
     }
   }
 
-  .hero-shade {
+  .film-layer,
+  .film-scrim {
     display: none;
   }
-  @media (min-width: 64rem) {
-    .hero-shade {
+
+  .film-poster img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+  }
+
+  /* 1. Narrow screens */
+  .film-intro {
+    padding: var(--header-space) 1rem 2rem;
+    color: var(--deep);
+  }
+  .film-teaser {
+    display: none;
+  }
+  .film-panel--start {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .film-panel--end {
+    background: var(--deep);
+    color: var(--cream);
+  }
+  .film-outro {
+    margin: 0 1rem;
+    padding-top: 2rem;
+    font-size: var(--text-lead);
+    color: var(--color-on-forest-soft);
+  }
+  .film-why {
+    padding: 1rem 1rem 3.5rem;
+  }
+  .film-why-title {
+    color: var(--cream);
+  }
+  .film-why-list {
+    display: grid;
+    gap: 1.25rem;
+    margin-top: 1.75rem;
+    max-width: 36rem;
+    color: rgb(248 244 232 / 0.82);
+  }
+  .film-why-list strong {
+    display: block;
+    color: var(--cream);
+    font-weight: 600;
+    font-size: 1.125rem;
+  }
+
+  /* 2. Desktop stills: each panel fills the screen, text over the picture */
+  @media (min-width: 900px) {
+    .film-panel {
+      position: relative;
+      height: 100vh;
+      height: 100svh;
+      overflow: hidden;
+    }
+    .film-panel--start {
+      display: block;
+    }
+    .film-poster,
+    .film-poster img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      aspect-ratio: auto;
+    }
+
+    .film-intro {
+      position: absolute;
+      z-index: 3;
+      top: 50%;
+      left: var(--gutter);
+      width: min(40vw, 45vw - var(--gutter));
+      padding: 0;
+      translate: 0 -50%;
+    }
+
+    .film-teaser {
+      position: absolute;
+      z-index: 3;
+      left: var(--gutter);
+      bottom: 2.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 0;
+      font-size: var(--text-small);
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      color: var(--deep);
+      opacity: 0.55;
+    }
+
+    .film-scrim {
       display: block;
       position: absolute;
-      right: 7vw;
-      bottom: -4%;
-      width: min(calc(100svh * 1.1), 70vw);
-      aspect-ratio: 638 / 458;
-      background: url("/tree/shade.webp") center / 100% 100%;
-      opacity: 0;
-      transform: rotate(-4deg) scaleX(-1);
+      z-index: 2;
+      inset: 0;
       pointer-events: none;
-      will-change: transform;
+      background:
+        linear-gradient(to right, transparent 42%, rgb(19 38 30 / 0.42) 64%, rgb(19 38 30 / 0.55)),
+        linear-gradient(to bottom, transparent 45%, rgb(19 38 30 / 0.3));
+    }
+
+    .film-outro {
+      position: absolute;
+      z-index: 3;
+      top: var(--header-space);
+      left: var(--gutter);
+      margin: 0;
+      padding: 0.5rem 0.875rem;
+      border: 1px solid rgb(248 244 232 / 0.95);
+      background: rgb(248 244 232 / 0.35);
+      font-size: var(--text-lead);
+      color: var(--deep);
+    }
+
+    .film-why {
+      position: absolute;
+      z-index: 3;
+      top: 50%;
+      left: 56vw;
+      right: var(--gutter);
+      max-width: 36rem;
+      padding: 0;
+      translate: 0 -40%;
+    }
+    .film-why-title {
+      text-shadow: 0 2px 24px rgb(19 38 30 / 0.45);
+    }
+    .film-why-list {
+      color: rgb(248 244 232 / 0.88);
+    }
+  }
+
+  /* 3. The film: the two screens from layout 2, plus the video layer, which covers everything
+        (navbar included) while it plays. The script fades it in and out. */
+  @media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+    .film:not(.film-off) .film-layer {
+      display: block;
+      position: fixed;
+      z-index: 40;
+      inset: 0;
+      background: var(--cream);
+      opacity: 0;
+      visibility: hidden;
+    }
+    .film-layer video {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .film-teaser svg {
+      animation: hint 2.4s var(--ease-in-out) infinite;
+    }
+    @keyframes hint {
+      50% {
+        transform: translateY(3px);
+      }
     }
   }
 
@@ -235,130 +444,269 @@ import FinancePhoto from "@/assets/photos/FinanceCommunity.jpg";
 
 <script>
   import { gsap } from "gsap";
-  import { ScrollTrigger } from "gsap/ScrollTrigger";
-  import { mountTree } from "@/lib/money-tree";
+  import { Observer } from "gsap/Observer";
 
-  const WIND_SPEED = 0.75;
-  const SHADE_OPACITY = 0.16;
+  const VIDEO_URL = "/film/hero.mp4";
 
-  const hero = document.querySelector<HTMLElement>("[data-hero]");
-  const heroText = document.querySelector<HTMLElement>("[data-hero-text]");
-  const treeBox = document.querySelector<HTMLElement>("[data-tree]");
-  const shade = document.querySelector<HTMLElement>("[data-shade]");
-  const reduceMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
+  // If the video still isn't ready this long after the first scroll, go straight to the sapling screen
+  const VIDEO_WAIT_MS = 3000;
 
-  if (treeBox) {
-    mountTree(treeBox, { base: "/tree/", speed: WIND_SPEED });
+  const layer = document.querySelector<HTMLElement>("[data-film-layer]");
+  const video = document.querySelector<HTMLVideoElement>("[data-film-video]");
+  const endPanel = document.querySelector<HTMLElement>("[data-film-end-panel]");
+  const endPicture = document.querySelector<HTMLImageElement>("[data-film-end-picture]");
 
-    // Grow the tree in once its picture loads (GSAP owns its transform, so this never fights the scroll effect)
-    const growTree = () => {
-      if (reduceMotion) {
-        gsap.set(treeBox, { opacity: 1 });
-        if (shade) gsap.set(shade, { opacity: SHADE_OPACITY });
+  // The CSS decides whether the film runs (wide screen, motion allowed, no save-data); this just asks it
+  if (layer && video && endPanel && getComputedStyle(layer).display !== "none") {
+    gsap.registerPlugin(Observer);
+
+    // The page is two still screens: the tree (top) and the sapling (below). Scrolling up is always plain scrolling.
+    // Scrolling down from the very top plays the film over everything while the page moves to the sapling
+    // screen underneath, out of sight. The next scroll there brings in the right-side text.
+    //   "idle"     normal page
+    //   "starting" the film layer is fading in (and waiting for the video, if it isn't ready yet)
+    //   "playing"  the film is playing: scrolling down waits, scrolling up cancels it
+    //   "landed"   on the sapling screen, right-side text not shown yet
+    type Step = "idle" | "starting" | "playing" | "landed";
+    let step: Step = "idle";
+
+    // Counts film starts, so a start that was cancelled meanwhile knows to stop
+    let attempt = 0;
+
+    // One swipe = one step: after a step, the rest of that swipe is ignored until it stops
+    let gestureLocked = false;
+
+    // No rubber-band bounce at the top of the page (it looks like a glitch on a full-screen picture)
+    document.documentElement.style.overscrollBehaviorY = "none";
+
+    const outro = "[data-film-outro]";
+
+    // Right-side text: backdrop first, then the heading and each point in turn
+    const whyIn = gsap.timeline({ paused: true });
+    gsap.utils.toArray<HTMLElement>("[data-film-end]").forEach((piece, index) => {
+      const isScrim = piece.classList.contains("film-scrim");
+      whyIn.fromTo(
+        piece,
+        { autoAlpha: 0, y: isScrim ? 0 : 16 },
+        { autoAlpha: 1, y: 0, duration: isScrim ? 0.6 : 0.5, ease: "power2.out" },
+        isScrim ? 0 : 0.15 + index * 0.1,
+      );
+    });
+    // pause() matters: a timeline that has played keeps running if only its position is set
+    const showWhyStill = () => whyIn.pause().progress(1);
+    const hideWhy = () => whyIn.pause().progress(0);
+    showWhyStill();
+    let whyHidden = false;
+
+    const endPanelTop = () => endPanel.getBoundingClientRect().top + window.scrollY;
+    const atTop = () => window.scrollY <= 1;
+    const atEndPanel = () => Math.abs(window.scrollY - endPanelTop()) <= 4;
+    const jumpTo = (top: number) => window.scrollTo({ top, behavior: "instant" });
+
+    // ----- Loading the video -----
+
+    // The whole file is downloaded before it plays, so playback can never stall halfway
+    let videoLoad: Promise<boolean> | null = null;
+    const loadVideo = () => {
+      if (!videoLoad) {
+        const loading = fetch(VIDEO_URL)
+          .then((response) => {
+            if (!response.ok) throw new Error("Film download failed");
+            return response.blob();
+          })
+          .then(
+            (file) =>
+              new Promise<boolean>((resolve) => {
+                video.addEventListener("canplaythrough", () => resolve(true), { once: true });
+                video.addEventListener("error", () => resolve(false), { once: true });
+                video.muted = true;
+                video.preload = "auto";
+                video.src = URL.createObjectURL(file);
+                video.load();
+              }),
+          )
+          .catch(() => false);
+        // A failed download is tried again the next time
+        loading.then((ready) => {
+          if (!ready) videoLoad = null;
+        });
+        videoLoad = loading;
+      }
+      return videoLoad;
+    };
+    const waitForVideo = (milliseconds: number) =>
+      Promise.race([
+        loadVideo(),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), milliseconds)),
+      ]);
+
+    // Starts downloading after the page has loaded, so it never slows the first paint
+    if (document.readyState === "complete") {
+      loadVideo();
+    } else {
+      window.addEventListener("load", () => loadVideo(), { once: true });
+    }
+
+    const resetVideo = () => {
+      video.pause();
+      if (video.readyState > 0) video.currentTime = 0;
+    };
+
+    // ----- The steps -----
+
+    const startFilm = async () => {
+      step = "starting";
+      const thisAttempt = ++attempt;
+      // Have the sapling screen's picture ready for the moment the film ends
+      endPicture?.decode().catch(() => {});
+
+      // The layer starts on the same picture as the tree screen, so fading it in only fades out the headline and navbar
+      const [ready] = await Promise.all([
+        waitForVideo(VIDEO_WAIT_MS),
+        gsap.to(layer, { autoAlpha: 1, duration: 0.35, ease: "power1.out", overwrite: true }),
+      ]);
+      if (thisAttempt !== attempt) return; // cancelled meanwhile
+
+      // Out of sight, move the page to the sapling screen
+      jumpTo(endPanelTop());
+
+      if (!ready) {
+        land(false);
         return;
       }
-      gsap.fromTo(
-        treeBox,
-        { opacity: 0, scale: 0.94, transformOrigin: "70% 100%" },
-        {
-          opacity: 1,
-          scale: 1,
-          duration: 1.8,
-          delay: 0.35,
-          ease: "power3.out",
-        },
-      );
-      if (shade)
-        gsap.to(shade, {
-          opacity: SHADE_OPACITY,
-          duration: 2,
-          delay: 0.6,
-          ease: "power2.out",
-        });
-    };
-    const treePicture = treeBox.querySelector("img");
-    if (!treePicture || treePicture.complete) {
-      growTree();
-    } else {
-      treePicture.addEventListener("load", growTree, { once: true });
-      treePicture.addEventListener("error", growTree, { once: true });
-    }
-  }
-
-  // Scroll depth: tree drifts slower than the text, text fades out
-  if (hero && heroText && treeBox && !reduceMotion) {
-    gsap.registerPlugin(ScrollTrigger);
-    const isDesktop = window.matchMedia("(min-width: 64rem)").matches;
-    const treeDrift = isDesktop ? 0.3 : 0.12;
-    const scrollRange = {
-      start: 0,
-      end: () => hero.offsetHeight,
-      scrub: true,
-      invalidateOnRefresh: true,
-    };
-
-    gsap.to(treeBox, {
-      y: () => hero.offsetHeight * treeDrift,
-      ease: "none",
-      scrollTrigger: { ...scrollRange },
-    });
-    if (shade) {
-      gsap.to(shade, {
-        y: () => hero.offsetHeight * treeDrift * 1.3,
-        ease: "none",
-        scrollTrigger: { ...scrollRange },
+      step = "playing";
+      video.play().catch(() => {
+        // Ignore it if the film was cancelled meanwhile (stopping playback makes play() fail on purpose)
+        if (thisAttempt === attempt && step === "playing") land(false);
       });
-    }
-    gsap.to(heroText, {
-      opacity: 0,
-      y: -60,
-      ease: "power1.in",
-      scrollTrigger: { ...scrollRange },
-    });
-  }
-
-  // Shadow sway + mouse drift, via translate/rotate so it doesn't clash with GSAP's transform
-  const shadeShown = shade && getComputedStyle(shade).display !== "none";
-  if (shade && shadeShown && !reduceMotion) {
-    let mouseTarget = 0; // -1 (left) to 1 (right)
-    let mouseNow = 0;
-    let onScreen = true;
-    let frame = 0;
-    const startedAt = performance.now();
-
-    window.addEventListener(
-      "pointermove",
-      (event) => {
-        if (event.pointerType === "mouse") {
-          mouseTarget = (event.clientX / window.innerWidth) * 2 - 1;
-        }
-      },
-      { passive: true },
-    );
-
-    const sway = (now: number) => {
-      frame = 0;
-      if (!onScreen) return;
-
-      const windTime = ((now - startedAt) / 1000) * WIND_SPEED;
-      mouseNow += (mouseTarget - mouseNow) * 0.06;
-
-      const swayX =
-        Math.sin(windTime * 0.42) * 12 + Math.sin(windTime * 0.95) * 4;
-      const swayAngle = Math.sin(windTime * 0.5) * 0.8;
-      const mouseX = -mouseNow * 5;
-
-      shade.style.translate = `${swayX + mouseX}px 0`;
-      shade.style.rotate = `${swayAngle}deg`;
-      frame = requestAnimationFrame(sway);
     };
 
+    // Arrive on the sapling screen (the film ended, or it had to be skipped)
+    const land = (filmPlayed: boolean) => {
+      attempt += 1;
+      step = "landed";
+      whyHidden = true;
+      hideWhy();
+      gsap.set(outro, { autoAlpha: 0 });
+      // The film's last frame and the sapling screen are the same picture, so this fade can't be seen
+      gsap.to(layer, { autoAlpha: 0, duration: filmPlayed ? 0.25 : 0, overwrite: true, onComplete: resetVideo });
+      gsap.to(outro, { autoAlpha: 1, duration: 0.8, delay: 0.2, ease: "power2.out" });
+      updateObserver();
+    };
+
+    video.addEventListener("ended", () => {
+      if (step === "playing") land(true);
+    });
+
+    // Scrolled up while the film plays: drop it and go straight back to the tree screen
+    const cancelFilm = () => {
+      attempt += 1;
+      step = "idle";
+      jumpTo(0);
+      gsap.set(layer, { autoAlpha: 0, overwrite: true });
+      resetVideo();
+      updateObserver();
+    };
+
+    const showWhy = () => {
+      step = "idle";
+      whyHidden = false;
+      whyIn.play(0);
+    };
+
+    // A step forward, where scrolling down means one. Returns true when the scroll was used.
+    const next = () => {
+      if (step === "starting" || step === "playing") return true; // let it finish
+      if (step === "idle" && atTop()) {
+        startFilm();
+        return true;
+      }
+      if (step === "landed" && atEndPanel()) {
+        showWhy();
+        return true;
+      }
+      return false;
+    };
+
+    // Scrolling up: cancels the film; anywhere else it's plain scrolling. Returns true when the scroll was used.
+    const previous = () => {
+      if (step === "starting" || step === "playing") {
+        cancelFilm();
+        return true;
+      }
+      if (step === "landed") {
+        step = "idle";
+        updateObserver();
+      }
+      return false;
+    };
+
+    // Left the sapling screen without bringing in the right-side text: put it back once that screen is
+    // out of sight, so it's a still page next time, with no pop
     new IntersectionObserver(([entry]) => {
-      onScreen = entry.isIntersecting;
-      if (onScreen && !frame) frame = requestAnimationFrame(sway);
-    }).observe(hero ?? shade);
+      if (whyHidden && step !== "landed" && !entry.isIntersecting) {
+        whyHidden = false;
+        showWhyStill();
+        gsap.set(outro, { autoAlpha: 1 });
+      }
+    }).observe(endPanel);
+
+    // ----- Mouse wheel, trackpad and touch (GSAP Observer), only while the hero needs them -----
+
+    const observer = Observer.create({
+      target: window,
+      type: "wheel,touch",
+      wheelSpeed: -1, // so a wheel turned down and a finger swiping up both mean "next"
+      tolerance: 10,
+      preventDefault: true, // holds the page still while switched on
+      allowClicks: true,
+      onUp: () => {
+        if (!gestureLocked && next()) gestureLocked = true;
+      },
+      onDown: () => {
+        if (previous()) gestureLocked = true;
+      },
+      onStop: () => {
+        gestureLocked = false;
+        updateObserver();
+      },
+    });
+
+    // Switched on only where scrolling means a step (or a swipe that made a step is still going)
+    function updateObserver() {
+      const needed =
+        gestureLocked ||
+        step === "starting" ||
+        step === "playing" ||
+        (step === "idle" && atTop()) ||
+        (step === "landed" && atEndPanel());
+      if (needed) {
+        observer.enable();
+      } else {
+        observer.disable();
+      }
+    }
+    window.addEventListener("scroll", updateObserver, { passive: true });
+    updateObserver();
+
+    // ----- Keyboard -----
+
+    const nextKeys = ["ArrowDown", "PageDown", " "];
+    const backKeys = ["ArrowUp", "PageUp", "Home", "Escape"];
+    window.addEventListener("keydown", (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest("input, textarea, select, button, [contenteditable]")) return;
+
+      if (nextKeys.includes(event.key)) {
+        if (event.repeat) {
+          if (step === "starting" || step === "playing") event.preventDefault();
+          return;
+        }
+        if (next()) event.preventDefault();
+      } else if (backKeys.includes(event.key)) {
+        if (previous()) event.preventDefault();
+      }
+    });
   }
 </script>
 

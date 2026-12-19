@@ -2,6 +2,8 @@
 import '@/styles/global.css';
 import SiteHeader from '@/components/SiteHeader.astro';
 import SiteFooter from '@/components/SiteFooter.astro';
+// The heading font, loaded early so headlines don't change shape after the page appears
+import headingFont from '@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2?url';
 
 interface Props {
   title?: string;
@@ -23,6 +25,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
+    <link rel="preload" href={headingFont} as="font" type="font/woff2" crossorigin="anonymous" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/png" href="/favicon.png" />
